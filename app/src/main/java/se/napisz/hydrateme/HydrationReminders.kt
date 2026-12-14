@@ -136,7 +136,7 @@ internal class HydrationReminders(private val context: Context) {
         }
         if (isRelevant(slot, now, settings)) {
             val total = store.day(slot.day)?.ml ?: 0
-            show(slot, slot.amount(settings.goalMl, total), now.toInstant())
+            show(slot, slot.amount(settings.goalMl, total), now.toInstant(), settings.units)
         }
         replaceAlarm(nextRegular(now, settings))
     }
@@ -201,8 +201,9 @@ internal class HydrationReminders(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun show(slot: DrinkSlot, amount: Int, now: Instant) {
+    private fun show(slot: DrinkSlot, amount: Int, now: Instant, units: HydrationUnits) {
         if (!canNotify() || amount <= 0) return
+        val displayedAmount = units.volume(context.resources, amount)
         val token = UUID.randomUUID().toString()
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -211,7 +212,7 @@ internal class HydrationReminders(private val context: Context) {
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_water_drop)
             .setContentTitle(context.getString(R.string.notification_title))
-            .setContentText(context.getString(R.string.notification_body, amount))
+            .setContentText(context.getString(R.string.notification_body, displayedAmount))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(open)
@@ -219,7 +220,7 @@ internal class HydrationReminders(private val context: Context) {
             .setTimeoutAfter(slot.expiresAt.toEpochMilli() - now.toEpochMilli())
             .addAction(
                 R.drawable.ic_water_drop,
-                context.getString(R.string.notification_action_log, amount),
+                context.getString(R.string.notification_action_log, displayedAmount),
                 actionIntent(ACTION_DRINK, token)
             )
         if (now.plusSeconds(SNOOZE_SECONDS) < slot.expiresAt) {

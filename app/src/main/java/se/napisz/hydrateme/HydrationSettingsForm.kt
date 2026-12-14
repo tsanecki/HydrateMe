@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -40,29 +41,56 @@ internal fun HydrationSettingsForm(
 ) {
     val defaults = initial ?: HydrationSettings()
     var sex by rememberSaveable { mutableStateOf(defaults.sex) }
+    val resources = LocalResources.current
+    val locale = activeLocale(resources.configuration.locales[0])
+    var units by rememberSaveable { mutableStateOf(defaults.units) }
     var weight by rememberSaveable { mutableStateOf(defaults.weight) }
+    var weightUnits by rememberSaveable { mutableStateOf(HydrationUnits.METRIC) }
     var age by rememberSaveable { mutableStateOf(defaults.age) }
     var physical by rememberSaveable { mutableStateOf(defaults.physicalWork) }
     var goal by rememberSaveable { mutableStateOf(defaults.goalMl.toString()) }
+    var goalUnits by rememberSaveable { mutableStateOf(HydrationUnits.METRIC) }
     var manualGoal by rememberSaveable { mutableStateOf(initial != null) }
     var wake by rememberSaveable { mutableIntStateOf(defaults.wakeMinute) }
     var sleep by rememberSaveable { mutableIntStateOf(defaults.sleepMinute) }
     var enabled by rememberSaveable { mutableStateOf(defaults.reminders) }
     var submitted by rememberSaveable { mutableStateOf(false) }
 
-    val validWeight = weight.replace(',', '.').toDoubleOrNull()?.takeIf { it in 30.0..300.0 }
+    val weightKg = parseMeasurement(weight)?.let(weightUnits::weightInKg)
+    val weightText = if (units == weightUnits || weightKg == null) weight else units.weightInput(weightKg, locale)
+    val validWeight = parseMeasurement(weight)?.let(weightUnits::validatedWeightInKg)
     val validAge = age.toIntOrNull()?.takeIf { it in 18..120 }
     val suggestion = if (validWeight != null && validAge != null) {
         suggestedGoal(sex, validWeight, validAge, physical)
     } else null
-    val goalText = if (manualGoal) goal else suggestion?.toString() ?: goal
-    val goalMl = goalText.toIntOrNull()?.takeIf { it in MIN_GOAL..MAX_GOAL }
+    val draftGoalMl = parseMeasurement(goal)?.let(goalUnits::volumeInMl)
+    val goalMl = (if (manualGoal) draftGoalMl else suggestion ?: draftGoalMl)
+        ?.takeIf { it in MIN_GOAL..MAX_GOAL }
+    val goalText = when {
+        !manualGoal && suggestion != null -> units.volumeInput(suggestion, locale)
+        units != goalUnits && draftGoalMl != null -> units.volumeInput(draftGoalMl, locale)
+        else -> goal
+    }
     val validSchedule = Math.floorMod(sleep - wake, 1440) >= 120
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (initial == null) {
             Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(R.string.onboarding_subtitle), color = Muted)
+        }
+        WaterCard {
+            SectionTitle(stringResource(R.string.units_title))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HydrationUnits.entries.forEach { choice ->
+                    FilterChip(
+                        selected = units == choice,
+                        onClick = { units = choice },
+                        label = {
+                            Text(stringResource(if (choice.isMetric) R.string.units_metric else R.string.units_imperial))
+                        }
+                    )
+                }
+            }
         }
         WaterCard {
             SectionTitle(stringResource(R.string.goal_suggestion_title))
@@ -79,10 +107,13 @@ internal fun HydrationSettingsForm(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = weight,
-                    onValueChange = { weight = it.take(6) },
+                    value = weightText,
+                    onValueChange = {
+                        weight = it.take(10)
+                        weightUnits = units
+                    },
                     modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.weight_label)) },
+                    label = { Text(stringResource(if (units.isMetric) R.string.weight_label else R.string.weight_lb_label)) },
                     singleLine = true,
                     isError = submitted && weight.isNotBlank() && validWeight == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -98,7 +129,16 @@ internal fun HydrationSettingsForm(
                 )
             }
             if (submitted && (weight.isNotBlank() && validWeight == null || age.isNotBlank() && validAge == null)) {
-                Text(stringResource(R.string.profile_validation_error), color = MaterialTheme.colorScheme.error)
+                val weightUnit = stringResource(if (units.isMetric) R.string.kg_unit else R.string.lb_unit)
+                Text(
+                    stringResource(
+                        R.string.profile_validation_error,
+                        units.weightInput(MIN_WEIGHT_KG, locale),
+                        units.weightInput(MAX_WEIGHT_KG, locale),
+                        weightUnit
+                    ),
+                    color = MaterialTheme.colorScheme.error
+                )
             }
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -116,21 +156,29 @@ internal fun HydrationSettingsForm(
                 value = goalText,
                 onValueChange = {
                     manualGoal = true
-                    goal = it.filter(Char::isDigit).take(4)
+                    goal = it.take(10)
+                    goalUnits = units
                 },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.water_amount_label)) },
+                label = {
+                    Text(stringResource(if (units.isMetric) R.string.water_amount_label else R.string.water_imperial_label))
+                },
                 singleLine = true,
                 isError = submitted && goalMl == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                supportingText = { Text(stringResource(R.string.goal_range_hint, MIN_GOAL, MAX_GOAL)) }
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (units.isMetric) KeyboardType.Number else KeyboardType.Decimal
+                ),
+                supportingText = {
+                    Text(stringResource(R.string.goal_range_hint, units.volume(resources, MIN_GOAL), units.volume(resources, MAX_GOAL)))
+                }
             )
             if (suggestion != null) {
                 TextButton(onClick = {
                     manualGoal = false
                     goal = suggestion.toString()
+                    goalUnits = HydrationUnits.METRIC
                 }) {
-                    Text(stringResource(R.string.use_suggestion, suggestion))
+                    Text(stringResource(R.string.use_suggestion, units.volume(resources, suggestion)))
                 }
                 Text(stringResource(R.string.suggestion_disclaimer), color = Muted)
             }
@@ -167,7 +215,19 @@ internal fun HydrationSettingsForm(
                 if (goalMl != null && validSchedule && (weight.isBlank() || validWeight != null) &&
                     (age.isBlank() || validAge != null)
                 ) {
-                    onSave(HydrationSettings(sex, weight, age, physical, goalMl, wake, sleep, enabled))
+                    onSave(
+                        HydrationSettings(
+                            sex = sex,
+                            weight = validWeight?.toString().orEmpty(),
+                            age = age,
+                            physicalWork = physical,
+                            goalMl = goalMl,
+                            wakeMinute = wake,
+                            sleepMinute = sleep,
+                            reminders = enabled,
+                            units = units
+                        )
+                    )
                 }
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)

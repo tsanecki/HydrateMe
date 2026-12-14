@@ -35,7 +35,8 @@ internal data class HydrationSettings(
     val goalMl: Int = 2000,
     val wakeMinute: Int = 7 * 60,
     val sleepMinute: Int = 22 * 60,
-    val reminders: Boolean = true
+    val reminders: Boolean = true,
+    val units: HydrationUnits = HydrationUnits.METRIC
 ) {
     val awakeMinutes: Int get() = Math.floorMod(sleepMinute - wakeMinute, 1440)
     val portions: Int get() = ((goalMl + 249) / 250).coerceIn(2, (awakeMinutes / 30).coerceAtLeast(2))

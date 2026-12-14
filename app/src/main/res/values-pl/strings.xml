@@ -3,8 +3,9 @@
     <string name="date_pattern">EEEE, d MMMM</string>
     <string name="short_date_pattern">dd.MM</string>
     <string name="liters_format">%1$s l</string>
+    <string name="imperial_volume">%1$s fl oz</string>
     <string name="ml_amount">%1$d ml</string>
-    <string name="ml_add_amount">+%1$d ml</string>
+    <string name="add_volume">+%1$s</string>
 
     <string name="tab_today">Dziś</string>
     <string name="tab_stats">Statystyki</string>
@@ -16,7 +17,7 @@
     <string name="settings_title">Ustawienia</string>
     <string name="action_back">Wróć</string>
     <string name="action_settings">Ustawienia</string>
-    <string name="snackbar_logged">Zapisano %1$d ml</string>
+    <string name="snackbar_logged">Zapisano %1$s</string>
     <string name="snackbar_undo">Cofnij</string>
 
     <string name="hero_title_active">Czas na łyk wody!</string>
@@ -25,9 +26,11 @@
     <string name="hero_subtitle_done">Dobra robota!</string>
 
     <string name="today_goal_title">Dzisiejszy cel</string>
-    <string name="today_remaining">Pozostało %1$d ml</string>
+    <string name="today_remaining">Pozostało %1$s</string>
     <string name="today_completed">Plan na dziś zrealizowany</string>
-    <string name="log_water_button">Wypiłem/am wodę · 250 ml</string>
+    <string name="log_water_button">Wypiłem/am wodę · %1$s</string>
+    <string name="log_water_button_female">Wypiłam wodę · %1$s</string>
+    <string name="log_water_button_male">Wypiłem wodę · %1$s</string>
 
     <string name="next_break_title">Następna przerwa</string>
     <string name="reminders_disabled_message">Przypomnienia są wyłączone.</string>
@@ -36,10 +39,10 @@
     <string name="relative_tomorrow">Jutro</string>
     <string name="time_soon">Wkrótce</string>
     <string name="relative_time_at">%1$s o %2$s</string>
-    <string name="next_break_detail">%1$s · %2$d ml</string>
+    <string name="next_break_detail">%1$s · %2$s</string>
 
     <string name="stats_last_7_days">Ostatnie 7 dni</string>
-    <string name="stats_day_bar_cd">%1$s: %2$d ml</string>
+    <string name="stats_day_bar_cd">%1$s: %2$s</string>
     <string name="stats_last_14_days">Podsumowanie ostatnich 14 dni</string>
     <string name="stats_daily_average">Średnio dziennie</string>
     <string name="stats_days_goal_reached">Dni z osiągniętym celem</string>
@@ -75,20 +78,27 @@
     <string name="onboarding_title">Twój rytm picia wody</string>
     <string name="onboarding_subtitle">Ustaw cel i godziny, w których chcesz dostawać przypomnienia.</string>
     <string name="goal_suggestion_title">Podpowiedź celu</string>
+    <string name="units_title">Jednostki</string>
+    <string name="units_metric">Metryczne</string>
+    <string name="units_imperial">Imperialne (UK)</string>
     <string name="goal_suggestion_subtitle">Opcjonalny profil dla osób dorosłych.</string>
     <string name="sex_label">Płeć</string>
     <string name="sex_female">Kobieta</string>
     <string name="sex_male">Mężczyzna</string>
     <string name="sex_unspecified">Bez wyboru</string>
     <string name="weight_label">Waga (kg)</string>
+    <string name="weight_lb_label">Waga (lb)</string>
+    <string name="kg_unit">kg</string>
+    <string name="lb_unit">lb</string>
     <string name="age_label">Wiek</string>
-    <string name="profile_validation_error">Wpisz wagę od 30 do 300 kg i wiek od 18 do 120 lat lub pomiń te pola.</string>
+    <string name="profile_validation_error">Wpisz wagę od %1$s do %2$s %3$s i wiek od 18 do 120 lat lub pomiń te pola.</string>
     <string name="physical_work_label">Praca fizyczna</string>
     <string name="no">Nie</string>
     <string name="yes">Tak</string>
     <string name="water_amount_label">Ilość wody (ml)</string>
-    <string name="goal_range_hint">Od %1$d do %2$d ml</string>
-    <string name="use_suggestion">Użyj podpowiedzi · %1$d ml</string>
+    <string name="water_imperial_label">Ilość wody (fl oz)</string>
+    <string name="goal_range_hint">Od %1$s do %2$s</string>
+    <string name="use_suggestion">Użyj podpowiedzi · %1$s</string>
     <string name="suggestion_disclaimer">To szacunkowy cel do samodzielnej korekty.</string>
     <string name="wake_up_label">Pobudka</string>
     <string name="bedtime_label">Sen</string>
@@ -100,7 +110,7 @@
 
     <string name="notification_channel_name">Przypomnienia o wodzie</string>
     <string name="notification_title">Czas na przerwę i łyk wody!</string>
-    <string name="notification_body">Zrób krótką przerwę i wypij %1$d ml wody.</string>
-    <string name="notification_action_log">Zapisz %1$d ml</string>
+    <string name="notification_body">Zrób krótką przerwę i wypij %1$s wody.</string>
+    <string name="notification_action_log">Zapisz %1$s</string>
     <string name="notification_action_snooze">Za 15 minut</string>
 </resources>

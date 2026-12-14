@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,7 +71,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -93,11 +93,6 @@ private enum class WaterTab(
     STATS(R.string.tab_stats, R.string.tab_stats_title, Glyph.CHART),
     AWARDS(R.string.tab_awards, R.string.tab_awards_title, Glyph.TROPHY),
     HABITS(R.string.tab_habits, R.string.tab_habits, Glyph.CLOCK)
-}
-
-private fun activeLocale(configLocale: Locale): Locale = when (configLocale.language) {
-    "pl", "en" -> configLocale
-    else -> Locale.ENGLISH
 }
 
 @Composable
@@ -123,7 +118,8 @@ internal fun HydrationApp(
     val record: (Int) -> Unit = { ml ->
         val date = onRecord(ml)
         snackbar.currentSnackbarData?.dismiss()
-        val message = resources.getString(R.string.snackbar_logged, ml)
+        val amount = (settings?.units ?: HydrationUnits.METRIC).volume(resources, ml)
+        val message = resources.getString(R.string.snackbar_logged, amount)
         val undoLabel = resources.getString(R.string.snackbar_undo)
         scope.launch {
             if (snackbar.showSnackbar(message, undoLabel) == SnackbarResult.ActionPerformed) {
@@ -194,10 +190,10 @@ internal fun HydrationApp(
                             onSettings = { editing = true }
                         )
                         when (tab) {
-                            WaterTab.TODAY -> Today(state, settings, day, dateFormat, clockFormat, locale, record, onAllowNotifications)
-                            WaterTab.STATS -> Statistics(day, state.history, dateFormat, locale)
+                            WaterTab.TODAY -> Today(state, settings, day, dateFormat, clockFormat, record, onAllowNotifications)
+                            WaterTab.STATS -> Statistics(day, state.history, dateFormat, locale, settings.units)
                             WaterTab.AWARDS -> Achievements(day, state.history)
-                            WaterTab.HABITS -> Habits(state, settings, day, clockFormat, locale) { editing = true }
+                            WaterTab.HABITS -> Habits(state, settings, day, clockFormat) { editing = true }
                         }
                     }
                 }
@@ -256,10 +252,11 @@ private fun Today(
     day: LocalDate,
     dateFormat: DateTimeFormatter,
     clockFormat: DateTimeFormatter,
-    locale: Locale,
     onRecord: (Int) -> Unit,
     onAllowNotifications: () -> Unit
 ) {
+    val resources = LocalResources.current
+    val units = settings.units
     val total = state.history.days[day]?.ml ?: 0
     val remaining = (settings.goalMl - total).coerceAtLeast(0)
     val ratio = total.toFloat() / settings.goalMl
@@ -303,9 +300,9 @@ private fun Today(
     WaterCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(stringResource(R.string.today_goal_title), Modifier.weight(1f))
-            Text(liters(settings.goalMl, locale), color = Ocean, fontWeight = FontWeight.Bold)
+            Text(settings.units.volume(resources, settings.goalMl, large = true), color = Ocean, fontWeight = FontWeight.Bold)
         }
-        Text(liters(total, locale), color = Ocean, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+        Text(units.volume(resources, total, large = true), color = Ocean, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
         LinearProgressIndicator(
             progress = { ratio.coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
@@ -314,7 +311,7 @@ private fun Today(
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                if (remaining > 0) stringResource(R.string.today_remaining, remaining)
+                if (remaining > 0) stringResource(R.string.today_remaining, units.volume(resources, remaining))
                 else stringResource(R.string.today_completed),
                 color = Muted
             )
@@ -327,15 +324,25 @@ private fun Today(
         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
     ) {
         WaterGlyph(Glyph.DROP, modifier = Modifier.size(20.dp))
-        Text(stringResource(R.string.log_water_button), Modifier.padding(start = 8.dp), fontWeight = FontWeight.SemiBold)
+        val label = when (settings.sex) {
+            ProfileSex.FEMALE -> R.string.log_water_button_female
+            ProfileSex.MALE -> R.string.log_water_button_male
+            ProfileSex.UNSPECIFIED -> R.string.log_water_button
+        }
+        Text(
+            stringResource(label, units.volume(resources, 250)),
+            Modifier.padding(start = 8.dp),
+            fontWeight = FontWeight.SemiBold
+        )
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(250, 500, 750).forEach { amount ->
             OutlinedButton(
                 onClick = { onRecord(amount) },
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
             ) {
-                Text(stringResource(R.string.ml_add_amount, amount), textAlign = TextAlign.Center)
+                Text(stringResource(R.string.add_volume, units.volume(resources, amount)), textAlign = TextAlign.Center)
             }
         }
     }
@@ -364,7 +371,7 @@ private fun Today(
                 } else {
                     stringResource(R.string.relative_time_at, relative, local.format(clockFormat))
                 }
-                Text(stringResource(R.string.next_break_detail, time, nextAmount), color = Muted)
+                Text(stringResource(R.string.next_break_detail, time, units.volume(resources, nextAmount)), color = Muted)
             }
         }
     }
@@ -375,8 +382,10 @@ private fun Statistics(
     day: LocalDate,
     history: HydrationHistory,
     dateFormat: DateTimeFormatter,
-    locale: Locale
+    locale: Locale,
+    units: HydrationUnits
 ) {
+    val resources = LocalResources.current
     val week = history.recent(day, 7)
     val fortnight = history.recent(day, 14)
     val totals = fortnight.map { history.days[it]?.ml ?: 0 }
@@ -393,7 +402,7 @@ private fun Statistics(
         val values = allDays.map { history.days[it]?.takeIf { _ -> it in week }?.ml ?: 0 }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             allDays.zip(values).forEach { (date, value) ->
-                val barCd = stringResource(R.string.stats_day_bar_cd, date.format(dateFormat), value)
+                val barCd = stringResource(R.string.stats_day_bar_cd, date.format(dateFormat), units.volume(resources, value))
                 Column(
                     Modifier.weight(1f).semantics(mergeDescendants = true) {
                         contentDescription = barCd
@@ -416,7 +425,7 @@ private fun Statistics(
     }
     WaterCard {
         SectionTitle(stringResource(R.string.stats_last_14_days))
-        Metric(stringResource(R.string.stats_daily_average), liters(average, locale))
+        Metric(stringResource(R.string.stats_daily_average), units.volume(resources, average, large = true))
         HorizontalDivider(color = CardBorder)
         Metric(
             stringResource(R.string.stats_days_goal_reached),
@@ -467,16 +476,16 @@ private fun Habits(
     settings: HydrationSettings,
     day: LocalDate,
     clockFormat: DateTimeFormatter,
-    locale: Locale,
     onSettings: () -> Unit
 ) {
+    val resources = LocalResources.current
     WaterCard {
         SectionTitle(stringResource(R.string.habits_schedule_title))
         Metric(
             stringResource(R.string.active_hours_label),
             stringResource(R.string.active_hours_range, minuteLabel(settings.wakeMinute), minuteLabel(settings.sleepMinute))
         )
-        Metric(stringResource(R.string.daily_goal_label), liters(settings.goalMl, locale))
+        Metric(stringResource(R.string.daily_goal_label), settings.units.volume(resources, settings.goalMl, large = true))
         Metric(
             stringResource(R.string.reminders_label),
             stringResource(if (settings.reminders && state.canNotify) R.string.reminders_enabled else R.string.reminders_disabled)
@@ -493,7 +502,7 @@ private fun Habits(
             val label = start.format(clockFormat) + if (start.toLocalDate() != day) nextDaySuffix else ""
             val amount = slot.amount(settings.goalMl, plannedTotal)
             plannedTotal += amount
-            Metric(label, stringResource(R.string.ml_amount, amount))
+            Metric(label, settings.units.volume(resources, amount))
             if (index < slots.lastIndex) HorizontalDivider(color = CardBorder)
         }
         Text(stringResource(R.string.habits_portion_note), color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -528,18 +537,6 @@ private fun Metric(label: String, value: String) {
         Text(label, Modifier.weight(1f), color = Muted)
         Text(value, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
     }
-}
-
-@Composable
-private fun liters(ml: Int, locale: Locale): String {
-    val formatted = remember(ml, locale) {
-        NumberFormat.getNumberInstance(locale).apply {
-            maximumFractionDigits = 2
-            minimumFractionDigits = 0
-            isGroupingUsed = false
-        }.format(ml / 1000.0)
-    }
-    return stringResource(R.string.liters_format, formatted)
 }
 
 @Composable

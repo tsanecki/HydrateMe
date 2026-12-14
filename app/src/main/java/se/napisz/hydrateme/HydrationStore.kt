@@ -17,7 +17,9 @@ internal class HydrationStore(context: Context) {
             goalMl = preferences.getInt("goal", 2000),
             wakeMinute = preferences.getInt("wake", 420),
             sleepMinute = preferences.getInt("sleep", 1320),
-            reminders = preferences.getBoolean("reminders", true)
+            reminders = preferences.getBoolean("reminders", true),
+            units = HydrationUnits.entries.firstOrNull { it.name == preferences.getString("units", null) }
+                ?: HydrationUnits.METRIC
         )
     }
 
@@ -31,6 +33,7 @@ internal class HydrationStore(context: Context) {
             .putInt("wake", settings.wakeMinute)
             .putInt("sleep", settings.sleepMinute)
             .putBoolean("reminders", settings.reminders)
+            .putString("units", settings.units.name)
         if (!preferences.contains("started")) editor.putLong("started", day.toEpochDay())
         val total = day(day)
         if (total != null) editor.putString(dayKey(day), "${total.ml}:${settings.goalMl}")
