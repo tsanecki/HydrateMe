@@ -1,0 +1,106 @@
+<resources>
+    <string name="app_name">Hydrate Me</string>
+    <string name="date_pattern">EEEE, d MMMM</string>
+    <string name="short_date_pattern">dd.MM</string>
+    <string name="liters_format">%1$s l</string>
+    <string name="ml_amount">%1$d ml</string>
+    <string name="ml_add_amount">+%1$d ml</string>
+
+    <string name="tab_today">Dziś</string>
+    <string name="tab_stats">Statystyki</string>
+    <string name="tab_stats_title">Statystyki</string>
+    <string name="tab_awards">Osiągnięcia</string>
+    <string name="tab_awards_title">Osiągnięcia</string>
+    <string name="tab_habits">Nawyki</string>
+
+    <string name="settings_title">Ustawienia</string>
+    <string name="action_back">Wróć</string>
+    <string name="action_settings">Ustawienia</string>
+    <string name="snackbar_logged">Zapisano %1$d ml</string>
+    <string name="snackbar_undo">Cofnij</string>
+
+    <string name="hero_title_active">Czas na łyk wody!</string>
+    <string name="hero_title_done">Cel osiągnięty!</string>
+    <string name="hero_subtitle_active">Mała przerwa, kilka łyków.</string>
+    <string name="hero_subtitle_done">Dobra robota!</string>
+
+    <string name="today_goal_title">Dzisiejszy cel</string>
+    <string name="today_remaining">Pozostało %1$d ml</string>
+    <string name="today_completed">Plan na dziś zrealizowany</string>
+    <string name="log_water_button">Wypiłem/am wodę · 250 ml</string>
+
+    <string name="next_break_title">Następna przerwa</string>
+    <string name="reminders_disabled_message">Przypomnienia są wyłączone.</string>
+    <string name="allow_notifications">Zezwól na powiadomienia</string>
+    <string name="relative_today">Dziś</string>
+    <string name="relative_tomorrow">Jutro</string>
+    <string name="time_soon">Wkrótce</string>
+    <string name="relative_time_at">%1$s o %2$s</string>
+    <string name="next_break_detail">%1$s · %2$d ml</string>
+
+    <string name="stats_last_7_days">Ostatnie 7 dni</string>
+    <string name="stats_day_bar_cd">%1$s: %2$d ml</string>
+    <string name="stats_last_14_days">Podsumowanie ostatnich 14 dni</string>
+    <string name="stats_daily_average">Średnio dziennie</string>
+    <string name="stats_days_goal_reached">Dni z osiągniętym celem</string>
+    <string name="ratio_count">%1$d / %2$d</string>
+
+    <string name="awards_your_streak">Twoja seria</string>
+    <plurals name="days_count">
+        <item quantity="one">%d dzień</item>
+        <item quantity="few">%d dni</item>
+        <item quantity="many">%d dni</item>
+        <item quantity="other">%d dni</item>
+    </plurals>
+    <string name="awards_longest_streak">Najdłuższa seria · %1$s</string>
+    <string name="awards_badges">Odznaki</string>
+    <string name="badge_first_goal">Pierwszy cel</string>
+    <string name="badge_three_days">Trzy dni z rzędu</string>
+    <string name="badge_seven_days">Tydzień z wodą</string>
+    <string name="badge_thirty_days">Mistrz nawodnienia</string>
+    <string name="badge_earned">Zdobyta</string>
+
+    <string name="habits_schedule_title">Harmonogram picia</string>
+    <string name="active_hours_label">Godziny aktywności</string>
+    <string name="active_hours_range">%1$s – %2$s</string>
+    <string name="daily_goal_label">Dzienny cel</string>
+    <string name="reminders_label">Przypomnienia</string>
+    <string name="reminders_enabled">Włączone</string>
+    <string name="reminders_disabled">Wyłączone</string>
+    <string name="edit_schedule">Edytuj harmonogram</string>
+    <string name="habits_today_plan">Plan na dziś</string>
+    <string name="next_day_suffix"> (+1 dzień)</string>
+    <string name="habits_portion_note">W powiadomieniu porcja uwzględnia to, ile wody zostało do celu.</string>
+
+    <string name="onboarding_title">Twój rytm picia wody</string>
+    <string name="onboarding_subtitle">Ustaw cel i godziny, w których chcesz dostawać przypomnienia.</string>
+    <string name="goal_suggestion_title">Podpowiedź celu</string>
+    <string name="goal_suggestion_subtitle">Opcjonalny profil dla osób dorosłych.</string>
+    <string name="sex_label">Płeć</string>
+    <string name="sex_female">Kobieta</string>
+    <string name="sex_male">Mężczyzna</string>
+    <string name="sex_unspecified">Bez wyboru</string>
+    <string name="weight_label">Waga (kg)</string>
+    <string name="age_label">Wiek</string>
+    <string name="profile_validation_error">Wpisz wagę od 30 do 300 kg i wiek od 18 do 120 lat lub pomiń te pola.</string>
+    <string name="physical_work_label">Praca fizyczna</string>
+    <string name="no">Nie</string>
+    <string name="yes">Tak</string>
+    <string name="water_amount_label">Ilość wody (ml)</string>
+    <string name="goal_range_hint">Od %1$d do %2$d ml</string>
+    <string name="use_suggestion">Użyj podpowiedzi · %1$d ml</string>
+    <string name="suggestion_disclaimer">To szacunkowy cel do samodzielnej korekty.</string>
+    <string name="wake_up_label">Pobudka</string>
+    <string name="bedtime_label">Sen</string>
+    <string name="schedule_validation_error">Między pobudką a snem ustaw co najmniej 2 godziny.</string>
+    <string name="bedtime_next_day_note">Godzina snu przypada następnego dnia.</string>
+    <string name="reminders_subtitle">Powiadomienia w godzinach aktywności</string>
+    <string name="save_and_start">Zapisz i zacznij</string>
+    <string name="save_settings">Zapisz ustawienia</string>
+
+    <string name="notification_channel_name">Przypomnienia o wodzie</string>
+    <string name="notification_title">Czas na przerwę i łyk wody!</string>
+    <string name="notification_body">Zrób krótką przerwę i wypij %1$d ml wody.</string>
+    <string name="notification_action_log">Zapisz %1$d ml</string>
+    <string name="notification_action_snooze">Za 15 minut</string>
+</resources>

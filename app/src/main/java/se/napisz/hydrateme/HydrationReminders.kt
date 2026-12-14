@@ -32,7 +32,15 @@ internal class HydrationReminders(private val context: Context) {
         get() = notifications.getNotificationChannel(CHANNEL_ID)?.id ?: LEGACY_CHANNEL_ID
 
     fun createChannel() {
-        if (notifications.getNotificationChannel(CHANNEL_ID) != null) return
+        val channelName = context.getString(R.string.notification_channel_name)
+        val existing = notifications.getNotificationChannel(CHANNEL_ID)
+        if (existing != null) {
+            if (existing.name != channelName) {
+                existing.name = channelName
+                notifications.createNotificationChannel(existing)
+            }
+            return
+        }
 
         // Android fixes the sound on channel creation. Keep an explicitly chosen sound in place.
         val legacy = notifications.getNotificationChannel(LEGACY_CHANNEL_ID)
@@ -47,7 +55,7 @@ internal class HydrationReminders(private val context: Context) {
 
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Przypomnienia o wodzie",
+            channelName,
             legacy?.importance ?: NotificationManager.IMPORTANCE_HIGH
         )
         val attributes = AudioAttributes.Builder()
@@ -202,16 +210,20 @@ internal class HydrationReminders(private val context: Context) {
         )
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_water_drop)
-            .setContentTitle("Czas na przerwę i łyk wody!")
-            .setContentText("Zrób krótką przerwę i wypij $amount ml wody.")
+            .setContentTitle(context.getString(R.string.notification_title))
+            .setContentText(context.getString(R.string.notification_body, amount))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(open)
             .setAutoCancel(true)
             .setTimeoutAfter(slot.expiresAt.toEpochMilli() - now.toEpochMilli())
-            .addAction(R.drawable.ic_water_drop, "Zapisz $amount ml", actionIntent(ACTION_DRINK, token))
+            .addAction(
+                R.drawable.ic_water_drop,
+                context.getString(R.string.notification_action_log, amount),
+                actionIntent(ACTION_DRINK, token)
+            )
         if (now.plusSeconds(SNOOZE_SECONDS) < slot.expiresAt) {
-            notification.addAction(0, "Za 15 minut", actionIntent(ACTION_SNOOZE, token))
+            notification.addAction(0, context.getString(R.string.notification_action_snooze), actionIntent(ACTION_SNOOZE, token))
         }
         try {
             state.edit().putString("visible_token", token).putString("visible", encode(slot))

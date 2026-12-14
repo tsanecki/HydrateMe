@@ -25,7 +25,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
@@ -59,19 +61,19 @@ internal fun HydrationSettingsForm(
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (initial == null) {
-            Text("Twój rytm picia wody", style = MaterialTheme.typography.headlineMedium)
-            Text("Ustaw cel i godziny, w których chcesz dostawać przypomnienia.", color = Muted)
+            Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.onboarding_subtitle), color = Muted)
         }
         WaterCard {
-            SectionTitle("Podpowiedź celu")
-            Text("Opcjonalny profil dla osób dorosłych.", color = Muted)
-            Text("Płeć", style = MaterialTheme.typography.labelLarge)
+            SectionTitle(stringResource(R.string.goal_suggestion_title))
+            Text(stringResource(R.string.goal_suggestion_subtitle), color = Muted)
+            Text(stringResource(R.string.sex_label), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProfileSex.entries.forEach { choice ->
                     FilterChip(
                         selected = sex == choice,
                         onClick = { sex = choice },
-                        label = { Text(choice.label) }
+                        label = { Text(stringResource(choice.labelRes())) }
                     )
                 }
             }
@@ -80,7 +82,7 @@ internal fun HydrationSettingsForm(
                     value = weight,
                     onValueChange = { weight = it.take(6) },
                     modifier = Modifier.weight(1f),
-                    label = { Text("Waga (kg)") },
+                    label = { Text(stringResource(R.string.weight_label)) },
                     singleLine = true,
                     isError = submitted && weight.isNotBlank() && validWeight == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -89,27 +91,27 @@ internal fun HydrationSettingsForm(
                     value = age,
                     onValueChange = { age = it.filter(Char::isDigit).take(3) },
                     modifier = Modifier.weight(1f),
-                    label = { Text("Wiek") },
+                    label = { Text(stringResource(R.string.age_label)) },
                     singleLine = true,
                     isError = submitted && age.isNotBlank() && validAge == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
             if (submitted && (weight.isNotBlank() && validWeight == null || age.isNotBlank() && validAge == null)) {
-                Text("Wpisz wagę od 30 do 300 kg i wiek od 18 do 120 lat lub pomiń te pola.", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.profile_validation_error), color = MaterialTheme.colorScheme.error)
             }
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Praca fizyczna", modifier = Modifier.weight(1f))
-                FilterChip(selected = !physical, onClick = { physical = false }, label = { Text("Nie") })
-                FilterChip(selected = physical, onClick = { physical = true }, label = { Text("Tak") })
+                Text(stringResource(R.string.physical_work_label), modifier = Modifier.weight(1f))
+                FilterChip(selected = !physical, onClick = { physical = false }, label = { Text(stringResource(R.string.no)) })
+                FilterChip(selected = physical, onClick = { physical = true }, label = { Text(stringResource(R.string.yes)) })
             }
         }
         WaterCard {
-            SectionTitle("Dzienny cel")
+            SectionTitle(stringResource(R.string.daily_goal_label))
             OutlinedTextField(
                 value = goalText,
                 onValueChange = {
@@ -117,32 +119,32 @@ internal fun HydrationSettingsForm(
                     goal = it.filter(Char::isDigit).take(4)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Ilość wody (ml)") },
+                label = { Text(stringResource(R.string.water_amount_label)) },
                 singleLine = true,
                 isError = submitted && goalMl == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                supportingText = { Text("Od $MIN_GOAL do $MAX_GOAL ml") }
+                supportingText = { Text(stringResource(R.string.goal_range_hint, MIN_GOAL, MAX_GOAL)) }
             )
             if (suggestion != null) {
                 TextButton(onClick = {
                     manualGoal = false
                     goal = suggestion.toString()
                 }) {
-                    Text("Użyj podpowiedzi · $suggestion ml")
+                    Text(stringResource(R.string.use_suggestion, suggestion))
                 }
-                Text("To szacunkowy cel do samodzielnej korekty.", color = Muted)
+                Text(stringResource(R.string.suggestion_disclaimer), color = Muted)
             }
         }
         WaterCard {
-            SectionTitle("Godziny aktywności")
+            SectionTitle(stringResource(R.string.active_hours_label))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TimeButton("Pobudka", wake, Modifier.weight(1f)) { wake = it }
-                TimeButton("Sen", sleep, Modifier.weight(1f)) { sleep = it }
+                TimeButton(stringResource(R.string.wake_up_label), wake, Modifier.weight(1f)) { wake = it }
+                TimeButton(stringResource(R.string.bedtime_label), sleep, Modifier.weight(1f)) { sleep = it }
             }
             if (submitted && !validSchedule) {
-                Text("Między pobudką a snem ustaw co najmniej 2 godziny.", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.schedule_validation_error), color = MaterialTheme.colorScheme.error)
             } else if (sleep < wake) {
-                Text("Godzina snu przypada następnego dnia.", color = Muted)
+                Text(stringResource(R.string.bedtime_next_day_note), color = Muted)
             }
             Row(
                 Modifier.fillMaxWidth(),
@@ -150,13 +152,13 @@ internal fun HydrationSettingsForm(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Przypomnienia", style = MaterialTheme.typography.titleSmall)
-                    Text("Powiadomienia w godzinach aktywności", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.reminders_label), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.reminders_subtitle), color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(checked = enabled, onCheckedChange = { enabled = it })
             }
             if (enabled && !canNotify && initial != null) {
-                TextButton(onClick = onAllowNotifications) { Text("Zezwól na powiadomienia") }
+                TextButton(onClick = onAllowNotifications) { Text(stringResource(R.string.allow_notifications)) }
             }
         }
         Button(
@@ -170,9 +172,16 @@ internal fun HydrationSettingsForm(
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
         ) {
-            Text(if (initial == null) "Zapisz i zacznij" else "Zapisz ustawienia")
+            Text(stringResource(if (initial == null) R.string.save_and_start else R.string.save_settings))
         }
     }
+}
+
+@StringRes
+private fun ProfileSex.labelRes(): Int = when (this) {
+    ProfileSex.FEMALE -> R.string.sex_female
+    ProfileSex.MALE -> R.string.sex_male
+    ProfileSex.UNSPECIFIED -> R.string.sex_unspecified
 }
 
 @Composable

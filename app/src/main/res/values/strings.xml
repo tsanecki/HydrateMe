@@ -1,3 +1,104 @@
 <resources>
     <string name="app_name">Hydrate Me</string>
+    <string name="date_pattern">EEEE, MMMM d</string>
+    <string name="short_date_pattern">MM/dd</string>
+    <string name="liters_format">%1$s L</string>
+    <string name="ml_amount">%1$d ml</string>
+    <string name="ml_add_amount">+%1$d ml</string>
+
+    <string name="tab_today">Today</string>
+    <string name="tab_stats">Stats</string>
+    <string name="tab_stats_title">Statistics</string>
+    <string name="tab_awards">Awards</string>
+    <string name="tab_awards_title">Achievements</string>
+    <string name="tab_habits">Habits</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_settings">Settings</string>
+    <string name="snackbar_logged">Logged %1$d ml</string>
+    <string name="snackbar_undo">Undo</string>
+
+    <string name="hero_title_active">Time for a sip of water!</string>
+    <string name="hero_title_done">Goal reached!</string>
+    <string name="hero_subtitle_active">A short break, a few sips.</string>
+    <string name="hero_subtitle_done">Great job!</string>
+
+    <string name="today_goal_title">Today\'s goal</string>
+    <string name="today_remaining">%1$d ml left</string>
+    <string name="today_completed">Today\'s plan completed</string>
+    <string name="log_water_button">I drank water · 250 ml</string>
+
+    <string name="next_break_title">Next break</string>
+    <string name="reminders_disabled_message">Reminders are turned off.</string>
+    <string name="allow_notifications">Allow notifications</string>
+    <string name="relative_today">Today</string>
+    <string name="relative_tomorrow">Tomorrow</string>
+    <string name="time_soon">Soon</string>
+    <string name="relative_time_at">%1$s at %2$s</string>
+    <string name="next_break_detail">%1$s · %2$d ml</string>
+
+    <string name="stats_last_7_days">Last 7 days</string>
+    <string name="stats_day_bar_cd">%1$s: %2$d ml</string>
+    <string name="stats_last_14_days">Last 14 days summary</string>
+    <string name="stats_daily_average">Daily average</string>
+    <string name="stats_days_goal_reached">Days goal reached</string>
+    <string name="ratio_count">%1$d / %2$d</string>
+
+    <string name="awards_your_streak">Your streak</string>
+    <plurals name="days_count">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="awards_longest_streak">Longest streak · %1$s</string>
+    <string name="awards_badges">Badges</string>
+    <string name="badge_first_goal">First goal</string>
+    <string name="badge_three_days">Three days in a row</string>
+    <string name="badge_seven_days">One week with water</string>
+    <string name="badge_thirty_days">Hydration master</string>
+    <string name="badge_earned">Earned</string>
+
+    <string name="habits_schedule_title">Drinking schedule</string>
+    <string name="active_hours_label">Active hours</string>
+    <string name="active_hours_range">%1$s – %2$s</string>
+    <string name="daily_goal_label">Daily goal</string>
+    <string name="reminders_label">Reminders</string>
+    <string name="reminders_enabled">Enabled</string>
+    <string name="reminders_disabled">Disabled</string>
+    <string name="edit_schedule">Edit schedule</string>
+    <string name="habits_today_plan">Today\'s plan</string>
+    <string name="next_day_suffix"> (+1 day)</string>
+    <string name="habits_portion_note">Notification portions adjust to how much water is left to reach your goal.</string>
+
+    <string name="onboarding_title">Your hydration rhythm</string>
+    <string name="onboarding_subtitle">Set your goal and the hours when you want to receive reminders.</string>
+    <string name="goal_suggestion_title">Goal suggestion</string>
+    <string name="goal_suggestion_subtitle">Optional profile for adults.</string>
+    <string name="sex_label">Sex</string>
+    <string name="sex_female">Female</string>
+    <string name="sex_male">Male</string>
+    <string name="sex_unspecified">Unspecified</string>
+    <string name="weight_label">Weight (kg)</string>
+    <string name="age_label">Age</string>
+    <string name="profile_validation_error">Enter weight between 30 and 300 kg and age between 18 and 120, or leave these fields blank.</string>
+    <string name="physical_work_label">Physical work</string>
+    <string name="no">No</string>
+    <string name="yes">Yes</string>
+    <string name="water_amount_label">Water amount (ml)</string>
+    <string name="goal_range_hint">From %1$d to %2$d ml</string>
+    <string name="use_suggestion">Use suggestion · %1$d ml</string>
+    <string name="suggestion_disclaimer">This is an estimated goal you can adjust yourself.</string>
+    <string name="wake_up_label">Wake up</string>
+    <string name="bedtime_label">Bedtime</string>
+    <string name="schedule_validation_error">Set at least 2 hours between wake up and bedtime.</string>
+    <string name="bedtime_next_day_note">Bedtime falls on the next day.</string>
+    <string name="reminders_subtitle">Notifications during active hours</string>
+    <string name="save_and_start">Save and start</string>
+    <string name="save_settings">Save settings</string>
+
+    <string name="notification_channel_name">Water reminders</string>
+    <string name="notification_title">Time for a break and a sip of water!</string>
+    <string name="notification_body">Take a short break and drink %1$d ml of water.</string>
+    <string name="notification_action_log">Log %1$d ml</string>
+    <string name="notification_action_snooze">In 15 minutes</string>
 </resources>

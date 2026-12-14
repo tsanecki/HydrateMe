@@ -9,10 +9,10 @@ import kotlin.math.roundToInt
 internal const val MIN_GOAL = 500
 internal const val MAX_GOAL = 5000
 
-internal enum class ProfileSex(val label: String, val baseMl: Int) {
-    FEMALE("Kobieta", 1500),
-    MALE("Mężczyzna", 2000),
-    UNSPECIFIED("Bez wyboru", 1750)
+internal enum class ProfileSex(val baseMl: Int) {
+    FEMALE(1500),
+    MALE(2000),
+    UNSPECIFIED(1750)
 }
 
 internal fun suggestedGoal(sex: ProfileSex, weight: Double, age: Int, physicalWork: Boolean): Int {

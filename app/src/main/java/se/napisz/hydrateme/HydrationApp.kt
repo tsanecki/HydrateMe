@@ -56,8 +56,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.annotation.StringRes
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -77,15 +83,21 @@ private val Sky = Color(0xFFECF7FF)
 private val Wave = Color(0xFFCAE8FC)
 private val CardBorder = Color(0xFFD8E9F8)
 private val CardShape = RoundedCornerShape(24.dp)
-private val polish = Locale.forLanguageTag("pl-PL")
-private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", polish)
-private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
 
-private enum class WaterTab(val label: String, val glyph: Glyph) {
-    TODAY("Dziś", Glyph.HOME),
-    STATS("Statystyki", Glyph.CHART),
-    AWARDS("Osiągnięcia", Glyph.TROPHY),
-    HABITS("Nawyki", Glyph.CLOCK)
+private enum class WaterTab(
+    @param:StringRes val labelRes: Int,
+    @param:StringRes val titleRes: Int,
+    val glyph: Glyph
+) {
+    TODAY(R.string.tab_today, R.string.app_name, Glyph.HOME),
+    STATS(R.string.tab_stats, R.string.tab_stats_title, Glyph.CHART),
+    AWARDS(R.string.tab_awards, R.string.tab_awards_title, Glyph.TROPHY),
+    HABITS(R.string.tab_habits, R.string.tab_habits, Glyph.CLOCK)
+}
+
+private fun activeLocale(configLocale: Locale): Locale = when (configLocale.language) {
+    "pl", "en" -> configLocale
+    else -> Locale.ENGLISH
 }
 
 @Composable
@@ -100,13 +112,21 @@ internal fun HydrationApp(
     var editing by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
+    val locale = remember(configuration) { activeLocale(configuration.locales[0]) }
+    val datePattern = stringResource(R.string.date_pattern)
+    val dateFormat = remember(datePattern, locale) { DateTimeFormatter.ofPattern(datePattern, locale) }
+    val clockFormat = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
     val settings = state.settings
     val inSettings = settings == null || editing
     val record: (Int) -> Unit = { ml ->
         val date = onRecord(ml)
         snackbar.currentSnackbarData?.dismiss()
+        val message = resources.getString(R.string.snackbar_logged, ml)
+        val undoLabel = resources.getString(R.string.snackbar_undo)
         scope.launch {
-            if (snackbar.showSnackbar("Zapisano $ml ml", "Cofnij") == SnackbarResult.ActionPerformed) {
+            if (snackbar.showSnackbar(message, undoLabel) == SnackbarResult.ActionPerformed) {
                 onUndo(date, ml)
             }
         }
@@ -128,7 +148,7 @@ internal fun HydrationApp(
                             selected = item == tab,
                             onClick = { tab = item },
                             icon = { WaterGlyph(item.glyph) },
-                            label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
+                            label = { Text(stringResource(item.labelRes), style = MaterialTheme.typography.labelSmall) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Ocean,
                                 selectedTextColor = Ocean,
@@ -156,7 +176,8 @@ internal fun HydrationApp(
                 ) {
                     if (inSettings) {
                         Header(
-                            title = if (settings == null) "Hydrate Me" else "Ustawienia",
+                            title = stringResource(if (settings == null) R.string.app_name else R.string.settings_title),
+                            showLogo = settings == null,
                             back = if (editing) ({ editing = false }) else null
                         )
                         HydrationSettingsForm(settings, state.canNotify, {
@@ -166,16 +187,17 @@ internal fun HydrationApp(
                     } else {
                         val day = settings.dayAt(state.now)
                         Header(
-                            title = if (tab == WaterTab.TODAY) "Hydrate Me" else tab.label,
+                            title = stringResource(tab.titleRes),
+                            showLogo = tab == WaterTab.TODAY,
                             subtitle = if (tab == WaterTab.TODAY) day.format(dateFormat)
-                                .replaceFirstChar { it.titlecase(polish) } else null,
+                                .replaceFirstChar { it.titlecase(locale) } else null,
                             onSettings = { editing = true }
                         )
                         when (tab) {
-                            WaterTab.TODAY -> Today(state, settings, day, record, onAllowNotifications)
-                            WaterTab.STATS -> Statistics(day, state.history)
+                            WaterTab.TODAY -> Today(state, settings, day, dateFormat, clockFormat, locale, record, onAllowNotifications)
+                            WaterTab.STATS -> Statistics(day, state.history, dateFormat, locale)
                             WaterTab.AWARDS -> Achievements(day, state.history)
-                            WaterTab.HABITS -> Habits(state, settings, day) { editing = true }
+                            WaterTab.HABITS -> Habits(state, settings, day, clockFormat, locale) { editing = true }
                         }
                     }
                 }
@@ -187,20 +209,23 @@ internal fun HydrationApp(
 @Composable
 private fun Header(
     title: String,
+    showLogo: Boolean = false,
     subtitle: String? = null,
     back: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null
 ) {
+    val backCd = stringResource(R.string.action_back)
+    val settingsCd = stringResource(R.string.action_settings)
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (back != null) {
-            IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = "Wróć" }) {
+            IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = backCd }) {
                 WaterGlyph(Glyph.BACK, tint = Ink)
             }
-        } else if (title == "Hydrate Me") {
+        } else if (showLogo) {
             Box(
                 Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(Ocean),
                 contentAlignment = Alignment.Center
@@ -216,7 +241,7 @@ private fun Header(
             IconButton(
                 onClick = onSettings,
                 modifier = Modifier.background(Color.White.copy(alpha = 0.75f), CircleShape)
-                    .semantics { contentDescription = "Ustawienia" }
+                    .semantics { contentDescription = settingsCd }
             ) {
                 WaterGlyph(Glyph.SETTINGS, tint = Ink)
             }
@@ -229,6 +254,9 @@ private fun Today(
     state: DashboardState,
     settings: HydrationSettings,
     day: LocalDate,
+    dateFormat: DateTimeFormatter,
+    clockFormat: DateTimeFormatter,
+    locale: Locale,
     onRecord: (Int) -> Unit,
     onAllowNotifications: () -> Unit
 ) {
@@ -259,13 +287,13 @@ private fun Today(
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Text(
-                if (remaining > 0) "Czas na łyk wody!" else "Cel osiągnięty!",
+                stringResource(if (remaining > 0) R.string.hero_title_active else R.string.hero_title_done),
                 fontSize = 25.sp,
                 lineHeight = 28.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
-                if (remaining > 0) "Mała przerwa, kilka łyków." else "Dobra robota!",
+                stringResource(if (remaining > 0) R.string.hero_subtitle_active else R.string.hero_subtitle_done),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Ink
             )
@@ -274,10 +302,10 @@ private fun Today(
 
     WaterCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle("Dzisiejszy cel", Modifier.weight(1f))
-            Text(liters(settings.goalMl), color = Ocean, fontWeight = FontWeight.Bold)
+            SectionTitle(stringResource(R.string.today_goal_title), Modifier.weight(1f))
+            Text(liters(settings.goalMl, locale), color = Ocean, fontWeight = FontWeight.Bold)
         }
-        Text(liters(total), color = Ocean, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+        Text(liters(total, locale), color = Ocean, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
         LinearProgressIndicator(
             progress = { ratio.coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(12.dp).clip(CircleShape),
@@ -285,7 +313,11 @@ private fun Today(
             trackColor = Wave
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (remaining > 0) "Pozostało $remaining ml" else "Plan na dziś zrealizowany", color = Muted)
+            Text(
+                if (remaining > 0) stringResource(R.string.today_remaining, remaining)
+                else stringResource(R.string.today_completed),
+                color = Muted
+            )
             Text("${(ratio * 100).roundToInt()}%", color = Ocean, fontWeight = FontWeight.Bold)
         }
     }
@@ -295,7 +327,7 @@ private fun Today(
         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
     ) {
         WaterGlyph(Glyph.DROP, modifier = Modifier.size(20.dp))
-        Text("Wypiłem/am wodę · 250 ml", Modifier.padding(start = 8.dp), fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.log_water_button), Modifier.padding(start = 8.dp), fontWeight = FontWeight.SemiBold)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(250, 500, 750).forEach { amount ->
@@ -303,7 +335,7 @@ private fun Today(
                 onClick = { onRecord(amount) },
                 modifier = Modifier.weight(1f).heightIn(min = 44.dp)
             ) {
-                Text("+$amount ml", textAlign = TextAlign.Center)
+                Text(stringResource(R.string.ml_add_amount, amount), textAlign = TextAlign.Center)
             }
         }
     }
@@ -312,45 +344,59 @@ private fun Today(
         val next = state.next
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             WaterGlyph(Glyph.CLOCK, tint = Ocean)
-            SectionTitle("Następna przerwa")
+            SectionTitle(stringResource(R.string.next_break_title))
         }
         when {
-            !settings.reminders -> Text("Przypomnienia są wyłączone.", color = Muted)
-            !state.canNotify -> TextButton(onClick = onAllowNotifications) { Text("Zezwól na powiadomienia") }
+            !settings.reminders -> Text(stringResource(R.string.reminders_disabled_message), color = Muted)
+            !state.canNotify -> TextButton(onClick = onAllowNotifications) {
+                Text(stringResource(R.string.allow_notifications))
+            }
             next != null -> {
                 val local = next.at.atZone(state.now.zone)
                 val relative = when (local.toLocalDate()) {
-                    state.now.toLocalDate() -> "Dziś"
-                    state.now.toLocalDate().plusDays(1) -> "Jutro"
+                    state.now.toLocalDate() -> stringResource(R.string.relative_today)
+                    state.now.toLocalDate().plusDays(1) -> stringResource(R.string.relative_tomorrow)
                     else -> local.toLocalDate().format(dateFormat)
                 }
                 val nextAmount = next.amount(settings.goalMl, state.history.days[next.day]?.ml ?: 0)
-                val time = if (next.at <= state.now.toInstant()) "Wkrótce" else "$relative o ${local.format(clockFormat)}"
-                Text("$time · $nextAmount ml", color = Muted)
+                val time = if (next.at <= state.now.toInstant()) {
+                    stringResource(R.string.time_soon)
+                } else {
+                    stringResource(R.string.relative_time_at, relative, local.format(clockFormat))
+                }
+                Text(stringResource(R.string.next_break_detail, time, nextAmount), color = Muted)
             }
         }
     }
 }
 
 @Composable
-private fun Statistics(day: LocalDate, history: HydrationHistory) {
+private fun Statistics(
+    day: LocalDate,
+    history: HydrationHistory,
+    dateFormat: DateTimeFormatter,
+    locale: Locale
+) {
     val week = history.recent(day, 7)
     val fortnight = history.recent(day, 14)
     val totals = fortnight.map { history.days[it]?.ml ?: 0 }
     val average = if (totals.isEmpty()) 0 else totals.average().roundToInt()
     val reached = fortnight.count { history.days[it]?.reached == true }
+    val shortPattern = stringResource(R.string.short_date_pattern)
+    val shortDate = remember(shortPattern, locale) { DateTimeFormatter.ofPattern(shortPattern, locale) }
+
     WaterCard {
-        SectionTitle("Ostatnie 7 dni")
+        SectionTitle(stringResource(R.string.stats_last_7_days))
         val scale = week.maxOfOrNull { maxOf(history.days[it]?.ml ?: 0, history.days[it]?.goalMl ?: 0) }
             ?.coerceAtLeast(1) ?: 1
-        val shortDate = DateTimeFormatter.ofPattern("dd.MM")
         val allDays = (6 downTo 0).map { day.minusDays(it.toLong()) }
         val values = allDays.map { history.days[it]?.takeIf { _ -> it in week }?.ml ?: 0 }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             allDays.zip(values).forEach { (date, value) ->
+                val barCd = stringResource(R.string.stats_day_bar_cd, date.format(dateFormat), value)
                 Column(
                     Modifier.weight(1f).semantics(mergeDescendants = true) {
-                        contentDescription = "${date.format(dateFormat)}: $value ml"
+                        contentDescription = barCd
                     },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -369,10 +415,13 @@ private fun Statistics(day: LocalDate, history: HydrationHistory) {
         }
     }
     WaterCard {
-        SectionTitle("Podsumowanie ostatnich 14 dni")
-        Metric("Średnio dziennie", liters(average))
+        SectionTitle(stringResource(R.string.stats_last_14_days))
+        Metric(stringResource(R.string.stats_daily_average), liters(average, locale))
         HorizontalDivider(color = CardBorder)
-        Metric("Dni z osiągniętym celem", "$reached / ${fortnight.size}")
+        Metric(
+            stringResource(R.string.stats_days_goal_reached),
+            stringResource(R.string.ratio_count, reached, fortnight.size)
+        )
     }
 }
 
@@ -387,45 +436,67 @@ private fun Achievements(day: LocalDate, history: HydrationHistory) {
         ) {
             WaterGlyph(Glyph.TROPHY, Modifier.size(30.dp), Color(0xFF785107))
         }
-        Text("Twoja seria", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(R.string.awards_your_streak), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
         Text(dayCount(current), color = Ocean, style = MaterialTheme.typography.headlineMedium)
-        Text("Najdłuższa seria · ${dayCount(longest)}", color = Muted)
+        Text(stringResource(R.string.awards_longest_streak, dayCount(longest)), color = Muted)
     }
     WaterCard {
-        SectionTitle("Odznaki")
-        listOf(1 to "Pierwszy cel", 3 to "Trzy dni z rzędu", 7 to "Tydzień z wodą", 30 to "Mistrz nawodnienia")
-            .forEach { (target, title) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WaterGlyph(Glyph.TROPHY, tint = if (longest >= target) Ocean else Muted)
-                    Text(title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    Text(if (longest >= target) "Zdobyta" else "$longest / $target", color = Muted)
-                }
+        SectionTitle(stringResource(R.string.awards_badges))
+        listOf(
+            1 to R.string.badge_first_goal,
+            3 to R.string.badge_three_days,
+            7 to R.string.badge_seven_days,
+            30 to R.string.badge_thirty_days
+        ).forEach { (target, titleRes) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                WaterGlyph(Glyph.TROPHY, tint = if (longest >= target) Ocean else Muted)
+                Text(stringResource(titleRes), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (longest >= target) stringResource(R.string.badge_earned)
+                    else stringResource(R.string.ratio_count, longest, target),
+                    color = Muted
+                )
             }
+        }
     }
 }
 
 @Composable
-private fun Habits(state: DashboardState, settings: HydrationSettings, day: LocalDate, onSettings: () -> Unit) {
+private fun Habits(
+    state: DashboardState,
+    settings: HydrationSettings,
+    day: LocalDate,
+    clockFormat: DateTimeFormatter,
+    locale: Locale,
+    onSettings: () -> Unit
+) {
     WaterCard {
-        SectionTitle("Harmonogram picia")
-        Metric("Godziny aktywności", "${minuteLabel(settings.wakeMinute)} – ${minuteLabel(settings.sleepMinute)}")
-        Metric("Dzienny cel", liters(settings.goalMl))
-        Metric("Przypomnienia", if (settings.reminders && state.canNotify) "Włączone" else "Wyłączone")
-        TextButton(onClick = onSettings) { Text("Edytuj harmonogram") }
+        SectionTitle(stringResource(R.string.habits_schedule_title))
+        Metric(
+            stringResource(R.string.active_hours_label),
+            stringResource(R.string.active_hours_range, minuteLabel(settings.wakeMinute), minuteLabel(settings.sleepMinute))
+        )
+        Metric(stringResource(R.string.daily_goal_label), liters(settings.goalMl, locale))
+        Metric(
+            stringResource(R.string.reminders_label),
+            stringResource(if (settings.reminders && state.canNotify) R.string.reminders_enabled else R.string.reminders_disabled)
+        )
+        TextButton(onClick = onSettings) { Text(stringResource(R.string.edit_schedule)) }
     }
     WaterCard {
-        SectionTitle("Plan na dziś")
+        SectionTitle(stringResource(R.string.habits_today_plan))
         val slots = settings.plan(day, state.now.zone)
+        val nextDaySuffix = stringResource(R.string.next_day_suffix)
         var plannedTotal = 0
         slots.forEachIndexed { index, slot ->
             val start = slot.at.atZone(state.now.zone)
-            val label = start.format(clockFormat) + if (start.toLocalDate() != day) " (+1 dzień)" else ""
+            val label = start.format(clockFormat) + if (start.toLocalDate() != day) nextDaySuffix else ""
             val amount = slot.amount(settings.goalMl, plannedTotal)
             plannedTotal += amount
-            Metric(label, "$amount ml")
+            Metric(label, stringResource(R.string.ml_amount, amount))
             if (index < slots.lastIndex) HorizontalDivider(color = CardBorder)
         }
-        Text("W powiadomieniu porcja uwzględnia to, ile wody zostało do celu.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.habits_portion_note), color = Muted, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -459,10 +530,20 @@ private fun Metric(label: String, value: String) {
     }
 }
 
-private fun liters(ml: Int): String = String.format(polish, "%,.2f", ml / 1000.0)
-    .trimEnd('0').trimEnd(',') + " l"
+@Composable
+private fun liters(ml: Int, locale: Locale): String {
+    val formatted = remember(ml, locale) {
+        NumberFormat.getNumberInstance(locale).apply {
+            maximumFractionDigits = 2
+            minimumFractionDigits = 0
+            isGroupingUsed = false
+        }.format(ml / 1000.0)
+    }
+    return stringResource(R.string.liters_format, formatted)
+}
 
-private fun dayCount(days: Int): String = if (days == 1) "1 dzień" else "$days dni"
+@Composable
+private fun dayCount(days: Int): String = pluralStringResource(R.plurals.days_count, days, days)
 
 private enum class Glyph(val path: String) {
     DROP("M12 1C10 5 4 10.5 4 15a8 8 0 0 0 16 0c0-4.5-6-10-8-14Z"),
