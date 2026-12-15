@@ -98,11 +98,10 @@ internal class HydrationReminders(private val context: Context) {
 
     fun next(now: ZonedDateTime = ZonedDateTime.now()): DrinkSlot? {
         val settings = store.settings()?.takeIf { it.reminders && canNotify() } ?: return null
-        return readSlot("scheduled")?.takeIf { isRelevant(it, now, settings) }
-            ?: nextRegular(now, settings)
+        return pendingSlot(now, settings) ?: nextRegular(now, settings)
     }
 
-    fun sync(reset: Boolean = false, consumedWater: Boolean = false) {
+    fun sync(reset: Boolean = false, consumedWater: Boolean = false, rearm: Boolean = false) {
         val now = ZonedDateTime.now()
         val settings = store.settings()
         if (reset || consumedWater) dismiss()
@@ -112,13 +111,12 @@ internal class HydrationReminders(private val context: Context) {
             return
         }
 
-        val pending = readSlot("scheduled")
-        if (!reset && pending != null && isRelevant(pending, now, settings) &&
-            !(consumedWater && pending.snoozed) &&
+        val pending = if (reset) null else pendingSlot(now, settings, skipSnoozed = consumedWater)
+        if (!rearm && pending != null &&
             PendingIntent.getBroadcast(context, 0, alarmIntent(), PendingIntent.FLAG_NO_CREATE or IMMUTABLE) != null
         ) return
 
-        replaceAlarm(nextRegular(now, settings))
+        replaceAlarm(pending ?: nextRegular(now, settings))
     }
 
     fun onAlarm(token: String?) {
@@ -134,11 +132,12 @@ internal class HydrationReminders(private val context: Context) {
             replaceAlarm(slot)
             return
         }
-        if (isRelevant(slot, now, settings)) {
-            val total = store.day(slot.day)?.ml ?: 0
-            show(slot, slot.amount(settings.goalMl, total), now.toInstant(), settings.units)
-        }
         replaceAlarm(nextRegular(now, settings))
+        val current = settings.slotForDelivery(slot, now) ?: return
+        if (isRelevant(current, now, settings)) {
+            val total = store.day(current.day)?.ml ?: 0.0
+            show(current, current.amount(settings.goalMl, total), now.toInstant(), settings.units)
+        }
     }
 
     fun onAction(action: String?, token: String?) {
@@ -153,8 +152,8 @@ internal class HydrationReminders(private val context: Context) {
 
         when (action) {
             ACTION_DRINK -> {
-                val remaining = settings.goalMl - (store.day(slot.day)?.ml ?: 0)
-                if (amount > 0) store.add(slot.day, minOf(amount, remaining), settings.goalMl)
+                val remaining = settings.goalMl - (store.day(slot.day)?.ml ?: 0.0)
+                if (amount > 0) store.add(slot.day, minOf(amount.toDouble(), remaining), settings.goalMl)
                 sync(consumedWater = true)
             }
             ACTION_SNOOZE -> {
@@ -166,18 +165,29 @@ internal class HydrationReminders(private val context: Context) {
         }
     }
 
+    private fun pendingSlot(
+        now: ZonedDateTime,
+        settings: HydrationSettings,
+        skipSnoozed: Boolean = false
+    ): DrinkSlot? {
+        val saved = readSlot("scheduled") ?: return null
+        if (skipSnoozed && saved.snoozed) return null
+        val slot = if (now.toInstant() < saved.at) saved else settings.slotForDelivery(saved, now)
+        return slot?.takeIf { isRelevant(it, now, settings) }
+    }
+
     private fun nextRegular(now: ZonedDateTime, settings: HydrationSettings): DrinkSlot? {
         val today = now.toLocalDate()
         return (-1L..1L).asSequence()
             .map(today::plusDays)
-            .filter { (store.day(it)?.ml ?: 0) < settings.goalMl }
+            .filter { (store.day(it)?.ml ?: 0.0) < settings.goalMl }
             .flatMap { settings.plan(it, now.zone).asSequence() }
             .filter { it.at > now.toInstant() }
             .minByOrNull { it.at }
     }
 
     private fun isRelevant(slot: DrinkSlot, now: ZonedDateTime, settings: HydrationSettings): Boolean =
-        now.toInstant() < slot.expiresAt && (store.day(slot.day)?.ml ?: 0) < settings.goalMl
+        now.toInstant() < slot.expiresAt && (store.day(slot.day)?.ml ?: 0.0) < settings.goalMl
 
     private fun alarmIntent() = Intent(context, ReminderReceiver::class.java).setAction(ACTION_ALARM)
 

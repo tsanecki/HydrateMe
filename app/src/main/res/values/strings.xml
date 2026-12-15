@@ -77,8 +77,10 @@
     <string name="onboarding_subtitle">Set your goal and the hours when you want to receive reminders.</string>
     <string name="goal_suggestion_title">Goal suggestion</string>
     <string name="units_title">Units</string>
+    <string name="glass_size_title">Glass size</string>
+    <string name="reset_glass_size">Use default size</string>
     <string name="units_metric">Metric</string>
-    <string name="units_imperial">Imperial (UK)</string>
+    <string name="units_imperial">US customary</string>
     <string name="goal_suggestion_subtitle">Optional profile for adults.</string>
     <string name="sex_label">Sex</string>
     <string name="sex_female">Female</string>

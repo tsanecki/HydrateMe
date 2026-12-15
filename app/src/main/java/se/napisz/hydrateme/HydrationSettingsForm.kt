@@ -44,6 +44,8 @@ internal fun HydrationSettingsForm(
     val resources = LocalResources.current
     val locale = activeLocale(resources.configuration.locales[0])
     var units by rememberSaveable { mutableStateOf(defaults.units) }
+    var glass by rememberSaveable { mutableStateOf(defaults.customGlassMl?.toString()) }
+    var glassInputUnits by rememberSaveable { mutableStateOf<HydrationUnits?>(null) }
     var weight by rememberSaveable { mutableStateOf(defaults.weight) }
     var weightUnits by rememberSaveable { mutableStateOf(HydrationUnits.METRIC) }
     var age by rememberSaveable { mutableStateOf(defaults.age) }
@@ -70,6 +72,13 @@ internal fun HydrationSettingsForm(
         !manualGoal && suggestion != null -> units.volumeInput(suggestion, locale)
         units != goalUnits && draftGoalMl != null -> units.volumeInput(draftGoalMl, locale)
         else -> goal
+    }
+    val glassMl = glass?.let(::parseMeasurement)?.let((glassInputUnits ?: HydrationUnits.METRIC)::exactVolumeInMl)
+    val customGlassMl = glassMl?.takeIf(::isValidGlassMl)
+    val glassText = when {
+        glass == null -> units.volumeInput(units.defaultGlassMl, locale)
+        glassInputUnits == units || glassMl == null -> glass.orEmpty()
+        else -> units.volumeInput(glassMl, locale)
     }
     val validSchedule = Math.floorMod(sleep - wake, 1440) >= 120
 
@@ -184,6 +193,41 @@ internal fun HydrationSettingsForm(
             }
         }
         WaterCard {
+            SectionTitle(stringResource(R.string.glass_size_title))
+            OutlinedTextField(
+                value = glassText,
+                onValueChange = {
+                    glass = it.take(10)
+                    glassInputUnits = units
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = {
+                    Text(stringResource(if (units.isMetric) R.string.water_amount_label else R.string.water_imperial_label))
+                },
+                singleLine = true,
+                isError = submitted && glass != null && customGlassMl == null,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (units.isMetric) KeyboardType.Number else KeyboardType.Decimal
+                ),
+                supportingText = {
+                    if (submitted && glass != null && customGlassMl == null) {
+                        Text(
+                            stringResource(
+                                R.string.goal_range_hint,
+                                units.volume(resources, 1),
+                                units.volume(resources, MAX_GOAL)
+                            )
+                        )
+                    }
+                }
+            )
+            if (glass != null) {
+                TextButton(onClick = { glass = null }) {
+                    Text(stringResource(R.string.reset_glass_size))
+                }
+            }
+        }
+        WaterCard {
             SectionTitle(stringResource(R.string.active_hours_label))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TimeButton(stringResource(R.string.wake_up_label), wake, Modifier.weight(1f)) { wake = it }
@@ -213,7 +257,7 @@ internal fun HydrationSettingsForm(
             onClick = {
                 submitted = true
                 if (goalMl != null && validSchedule && (weight.isBlank() || validWeight != null) &&
-                    (age.isBlank() || validAge != null)
+                    (age.isBlank() || validAge != null) && (glass == null || customGlassMl != null)
                 ) {
                     onSave(
                         HydrationSettings(
@@ -225,7 +269,8 @@ internal fun HydrationSettingsForm(
                             wakeMinute = wake,
                             sleepMinute = sleep,
                             reminders = enabled,
-                            units = units
+                            units = units,
+                            customGlassMl = customGlassMl
                         )
                     )
                 }

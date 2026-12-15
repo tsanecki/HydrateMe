@@ -2,6 +2,7 @@ package se.napisz.hydrateme
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -23,6 +24,41 @@ class HydrationPlanTest {
     }
 
     @Test
+    fun delayedAlarmUsesOnlyTheCurrentSlotEvenWhenSeveralHaveElapsed() {
+        val settings = HydrationSettings(wakeMinute = 420, sleepMinute = 540)
+        val day = LocalDate.of(2026, 12, 14)
+        val plan = settings.plan(day, zone)
+        val now = plan[2].at.plusSeconds(5 * 60L).atZone(zone)
+
+        assertEquals(plan[2], settings.slotForDelivery(plan.first(), now))
+        assertEquals(plan[2], settings.slotForDelivery(plan[2], now))
+        assertNull(settings.slotForDelivery(plan[3], now))
+    }
+
+    @Test
+    fun delayedAlarmCanCatchUpAfterMidnightButStopsAtBedtime() {
+        val settings = HydrationSettings(wakeMinute = 20 * 60, sleepMinute = 4 * 60)
+        val day = LocalDate.of(2026, 12, 14)
+        val plan = settings.plan(day, zone)
+        val afterMidnight = day.plusDays(1).atTime(2, 0).atZone(zone)
+        val bedtime = day.plusDays(1).atTime(4, 0).atZone(zone)
+
+        assertEquals(plan[5], settings.slotForDelivery(plan.first(), afterMidnight))
+        assertNull(settings.slotForDelivery(plan.first(), bedtime))
+    }
+
+    @Test
+    fun snoozedReminderKeepsItsSlotUntilTheNextRegularReminderIsDue() {
+        val settings = HydrationSettings()
+        val day = LocalDate.of(2026, 12, 14)
+        val plan = settings.plan(day, zone)
+        val snoozed = plan.first().copy(at = plan.first().at.plusSeconds(15 * 60L), snoozed = true)
+
+        assertEquals(snoozed, settings.slotForDelivery(snoozed, snoozed.at.atZone(zone)))
+        assertEquals(plan[1], settings.slotForDelivery(snoozed, snoozed.expiresAt.atZone(zone)))
+    }
+
+    @Test
     fun planDistributesGoalWithinAwakeHoursAndAdaptsToLoggedWater() {
         val settings = HydrationSettings(goalMl = 2003)
         val day = LocalDate.of(2026, 12, 14)
@@ -31,10 +67,10 @@ class HydrationPlanTest {
         assertTrue(plan.first().at > day.atTime(7, 0).atZone(zone).toInstant())
         assertTrue(plan.last().at < day.atTime(22, 0).atZone(zone).toInstant())
         var total = 0
-        plan.forEach { total += it.amount(settings.goalMl, total) }
+        plan.forEach { total += it.amount(settings.goalMl, total.toDouble()) }
         assertEquals(settings.goalMl, total)
-        assertEquals(3, plan.first().amount(settings.goalMl, 1980))
-        assertEquals(500, plan.last().amount(settings.goalMl, 0))
+        assertEquals(3, plan.first().amount(settings.goalMl, 1980.0))
+        assertEquals(500, plan.last().amount(settings.goalMl, 0.0))
     }
 
     @Test
@@ -78,10 +114,10 @@ class HydrationPlanTest {
         val history = HydrationHistory(
             today.minusDays(3),
             mapOf(
-                today.minusDays(3) to DayTotal(1900, 2000),
-                today.minusDays(2) to DayTotal(1550, 1500),
-                today.minusDays(1) to DayTotal(2000, 2000),
-                today to DayTotal(500, 2200)
+                today.minusDays(3) to DayTotal(1_900_000L, 2000),
+                today.minusDays(2) to DayTotal(1_550_000L, 1500),
+                today.minusDays(1) to DayTotal(2_000_000L, 2000),
+                today to DayTotal(500_000L, 2200)
             )
         )
         assertEquals(2, history.currentStreak(today))

@@ -79,8 +79,10 @@
     <string name="onboarding_subtitle">Ustaw cel i godziny, w których chcesz dostawać przypomnienia.</string>
     <string name="goal_suggestion_title">Podpowiedź celu</string>
     <string name="units_title">Jednostki</string>
+    <string name="glass_size_title">Rozmiar szklanki</string>
+    <string name="reset_glass_size">Przywróć domyślny rozmiar</string>
     <string name="units_metric">Metryczne</string>
-    <string name="units_imperial">Imperialne (UK)</string>
+    <string name="units_imperial">Amerykańskie (US)</string>
     <string name="goal_suggestion_subtitle">Opcjonalny profil dla osób dorosłych.</string>
     <string name="sex_label">Płeć</string>
     <string name="sex_female">Kobieta</string>

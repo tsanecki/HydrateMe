@@ -19,7 +19,9 @@ internal class HydrationStore(context: Context) {
             sleepMinute = preferences.getInt("sleep", 1320),
             reminders = preferences.getBoolean("reminders", true),
             units = HydrationUnits.entries.firstOrNull { it.name == preferences.getString("units", null) }
-                ?: HydrationUnits.METRIC
+                ?: HydrationUnits.METRIC,
+            customGlassMl = preferences.getString("glass_ml", null)?.toDoubleOrNull()
+                ?.takeIf(::isValidGlassMl)
         )
     }
 
@@ -34,18 +36,19 @@ internal class HydrationStore(context: Context) {
             .putInt("sleep", settings.sleepMinute)
             .putBoolean("reminders", settings.reminders)
             .putString("units", settings.units.name)
+            .putString("glass_ml", settings.customGlassMl?.toString())
         if (!preferences.contains("started")) editor.putLong("started", day.toEpochDay())
         val total = day(day)
-        if (total != null) editor.putString(dayKey(day), "${total.ml}:${settings.goalMl}")
+        if (total != null) editor.putString(dayKey(day), encode(total.copy(goalMl = settings.goalMl)))
         editor.apply()
     }
 
     fun day(date: LocalDate): DayTotal? = decode(preferences.getString(dayKey(date), null))
 
-    fun add(date: LocalDate, difference: Int, goalMl: Int) {
-        val previous = day(date)
-        val total = ((previous?.ml ?: 0) + difference).coerceAtLeast(0)
-        preferences.edit().putString(dayKey(date), "$total:$goalMl").apply()
+    fun add(date: LocalDate, differenceMl: Double, goalMl: Int) {
+        val previous = day(date)?.microliters ?: 0L
+        val total = (previous + differenceMl.toMicroliters()).coerceAtLeast(0L)
+        preferences.edit().putString(dayKey(date), encode(DayTotal(total, goalMl))).apply()
     }
 
     fun history(): HydrationHistory {
@@ -62,11 +65,16 @@ internal class HydrationStore(context: Context) {
 
     private fun dayKey(date: LocalDate) = DAY_PREFIX + date.toEpochDay()
 
+    private fun encode(day: DayTotal): String {
+        val ml = if (day.microliters % 1000L == 0L) (day.microliters / 1000L).toString() else day.ml.toString()
+        return "$ml:${day.goalMl}"
+    }
+
     private fun decode(value: String?): DayTotal? {
         val parts = value?.split(':', limit = 2) ?: return null
-        val ml = parts.firstOrNull()?.toIntOrNull() ?: return null
+        val ml = parts.firstOrNull()?.toDoubleOrNull()?.takeIf(Double::isFinite) ?: return null
         val goal = parts.getOrNull(1)?.toIntOrNull() ?: return null
-        return DayTotal(ml, goal)
+        return DayTotal(ml.toMicroliters(), goal)
     }
 
     private companion object {

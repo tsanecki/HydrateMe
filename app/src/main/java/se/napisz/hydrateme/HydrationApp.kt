@@ -99,8 +99,8 @@ private enum class WaterTab(
 internal fun HydrationApp(
     state: DashboardState,
     onSave: (HydrationSettings) -> Unit,
-    onRecord: (Int) -> LocalDate,
-    onUndo: (LocalDate, Int) -> Unit,
+    onRecord: (Double) -> LocalDate,
+    onUndo: (LocalDate, Double) -> Unit,
     onAllowNotifications: () -> Unit
 ) {
     var tab by rememberSaveable { mutableStateOf(WaterTab.TODAY) }
@@ -115,7 +115,7 @@ internal fun HydrationApp(
     val clockFormat = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
     val settings = state.settings
     val inSettings = settings == null || editing
-    val record: (Int) -> Unit = { ml ->
+    val record: (Double) -> Unit = { ml ->
         val date = onRecord(ml)
         snackbar.currentSnackbarData?.dismiss()
         val amount = (settings?.units ?: HydrationUnits.METRIC).volume(resources, ml)
@@ -252,14 +252,15 @@ private fun Today(
     day: LocalDate,
     dateFormat: DateTimeFormatter,
     clockFormat: DateTimeFormatter,
-    onRecord: (Int) -> Unit,
+    onRecord: (Double) -> Unit,
     onAllowNotifications: () -> Unit
 ) {
     val resources = LocalResources.current
     val units = settings.units
-    val total = state.history.days[day]?.ml ?: 0
-    val remaining = (settings.goalMl - total).coerceAtLeast(0)
-    val ratio = total.toFloat() / settings.goalMl
+    val glassMl = settings.glassMl
+    val total = state.history.days[day]?.ml ?: 0.0
+    val remaining = (settings.goalMl - total).coerceAtLeast(0.0)
+    val ratio = (total / settings.goalMl).toFloat()
 
     Box(
         Modifier.fillMaxWidth().heightIn(min = 192.dp).clip(CardShape).background(Wave)
@@ -320,7 +321,7 @@ private fun Today(
     }
 
     Button(
-        onClick = { onRecord(250) },
+        onClick = { onRecord(glassMl) },
         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
     ) {
         WaterGlyph(Glyph.DROP, modifier = Modifier.size(20.dp))
@@ -330,13 +331,13 @@ private fun Today(
             ProfileSex.UNSPECIFIED -> R.string.log_water_button
         }
         Text(
-            stringResource(label, units.volume(resources, 250)),
+            stringResource(label, units.volume(resources, glassMl)),
             Modifier.padding(start = 8.dp),
             fontWeight = FontWeight.SemiBold
         )
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(250, 500, 750).forEach { amount ->
+        units.quickPortionsMl(glassMl).forEach { amount ->
             OutlinedButton(
                 onClick = { onRecord(amount) },
                 modifier = Modifier.weight(1f).heightIn(min = 44.dp),
@@ -365,7 +366,7 @@ private fun Today(
                     state.now.toLocalDate().plusDays(1) -> stringResource(R.string.relative_tomorrow)
                     else -> local.toLocalDate().format(dateFormat)
                 }
-                val nextAmount = next.amount(settings.goalMl, state.history.days[next.day]?.ml ?: 0)
+                val nextAmount = next.amount(settings.goalMl, state.history.days[next.day]?.ml ?: 0.0)
                 val time = if (next.at <= state.now.toInstant()) {
                     stringResource(R.string.time_soon)
                 } else {
@@ -388,18 +389,18 @@ private fun Statistics(
     val resources = LocalResources.current
     val week = history.recent(day, 7)
     val fortnight = history.recent(day, 14)
-    val totals = fortnight.map { history.days[it]?.ml ?: 0 }
-    val average = if (totals.isEmpty()) 0 else totals.average().roundToInt()
+    val totals = fortnight.map { history.days[it]?.ml ?: 0.0 }
+    val average = if (totals.isEmpty()) 0.0 else totals.average()
     val reached = fortnight.count { history.days[it]?.reached == true }
     val shortPattern = stringResource(R.string.short_date_pattern)
     val shortDate = remember(shortPattern, locale) { DateTimeFormatter.ofPattern(shortPattern, locale) }
 
     WaterCard {
         SectionTitle(stringResource(R.string.stats_last_7_days))
-        val scale = week.maxOfOrNull { maxOf(history.days[it]?.ml ?: 0, history.days[it]?.goalMl ?: 0) }
-            ?.coerceAtLeast(1) ?: 1
+        val scale = week.maxOfOrNull { maxOf(history.days[it]?.ml ?: 0.0, history.days[it]?.goalMl?.toDouble() ?: 0.0) }
+            ?.coerceAtLeast(1.0) ?: 1.0
         val allDays = (6 downTo 0).map { day.minusDays(it.toLong()) }
-        val values = allDays.map { history.days[it]?.takeIf { _ -> it in week }?.ml ?: 0 }
+        val values = allDays.map { history.days[it]?.takeIf { _ -> it in week }?.ml ?: 0.0 }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             allDays.zip(values).forEach { (date, value) ->
                 val barCd = stringResource(R.string.stats_day_bar_cd, date.format(dateFormat), units.volume(resources, value))
@@ -414,7 +415,7 @@ private fun Statistics(
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         Box(
-                            Modifier.fillMaxWidth().fillMaxHeight((value.toFloat() / scale).coerceIn(0f, 1f))
+                            Modifier.fillMaxWidth().fillMaxHeight((value / scale).toFloat().coerceIn(0f, 1f))
                                 .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)).background(Ocean)
                         )
                     }
@@ -496,7 +497,7 @@ private fun Habits(
         SectionTitle(stringResource(R.string.habits_today_plan))
         val slots = settings.plan(day, state.now.zone)
         val nextDaySuffix = stringResource(R.string.next_day_suffix)
-        var plannedTotal = 0
+        var plannedTotal = 0.0
         slots.forEachIndexed { index, slot ->
             val start = slot.at.atZone(state.now.zone)
             val label = start.format(clockFormat) + if (start.toLocalDate() != day) nextDaySuffix else ""

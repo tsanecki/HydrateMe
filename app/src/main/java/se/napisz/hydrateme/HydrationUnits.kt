@@ -8,10 +8,11 @@ import kotlin.math.roundToInt
 
 internal const val MIN_WEIGHT_KG = 30.0
 internal const val MAX_WEIGHT_KG = 300.0
-private const val ML_PER_IMPERIAL_FL_OZ = 28.4130625
+private const val ML_PER_US_FL_OZ = 29.5735295625
 private const val KG_PER_POUND = 0.45359237
 
 internal enum class HydrationUnits {
+    // IMPERIAL is the key used by existing installations for the non-metric option.
     METRIC, IMPERIAL;
 
     val isMetric: Boolean get() = this == METRIC
@@ -26,24 +27,46 @@ internal enum class HydrationUnits {
         return normalized.takeIf { it in MIN_WEIGHT_KG..MAX_WEIGHT_KG }
     }
 
-    fun volumeFromMl(ml: Int): Double = if (isMetric) ml.toDouble() else ml / ML_PER_IMPERIAL_FL_OZ
+    val defaultGlassMl: Double get() = exactVolumeInMl(if (isMetric) 250.0 else 8.0)
 
-    fun volumeInMl(volume: Double): Int =
-        (if (isMetric) volume else volume * ML_PER_IMPERIAL_FL_OZ).roundToInt()
+    fun quickPortionsMl(glassMl: Double): List<Double> {
+        val portions = if (isMetric) listOf(330.0, 500.0, 750.0, 150.0) else listOf(4.0, 12.0, 16.0, 24.0)
+        return portions.map(::exactVolumeInMl)
+            .filter { it.roundToInt() != glassMl.roundToInt() }
+            .take(3)
+            .sorted()
+    }
+
+    fun volumeFromMl(ml: Int): Double = volumeFromMl(ml.toDouble())
+
+    private fun volumeFromMl(ml: Double): Double = if (isMetric) ml else ml / ML_PER_US_FL_OZ
+
+    fun exactVolumeInMl(volume: Double): Double = if (isMetric) volume else volume * ML_PER_US_FL_OZ
+
+    fun volumeInMl(volume: Double): Int = exactVolumeInMl(volume).roundToInt()
 
     fun weightInput(kg: Double, locale: Locale): String = formatNumber(weightFromKg(kg), locale, 3)
 
-    fun volumeInput(ml: Int, locale: Locale): String = formatNumber(volumeFromMl(ml), locale, 2)
+    fun volumeInput(ml: Int, locale: Locale): String = volumeInput(ml.toDouble(), locale)
 
-    fun volume(resources: Resources, ml: Int, large: Boolean = false): String {
+    fun volumeInput(ml: Double, locale: Locale): String =
+        if (isMetric) formatNumber(ml.roundToInt().toDouble(), locale, 0)
+        else formatNumber(volumeFromMl(ml), locale, 2)
+
+    fun volume(resources: Resources, ml: Int, large: Boolean = false): String =
+        volume(resources, ml.toDouble(), large)
+
+    fun volume(resources: Resources, ml: Double, large: Boolean = false): String {
         val locale = activeLocale(resources.configuration.locales[0])
         return when {
             !isMetric -> resources.getString(R.string.imperial_volume, volumeInput(ml, locale))
             large -> resources.getString(R.string.liters_format, formatNumber(ml / 1000.0, locale, 3))
-            else -> resources.getString(R.string.ml_amount, ml)
+            else -> resources.getString(R.string.ml_amount, ml.roundToInt())
         }
     }
 }
+
+internal fun isValidGlassMl(ml: Double): Boolean = ml.isFinite() && ml.roundToInt() in 1..MAX_GOAL
 
 internal fun activeLocale(configLocale: Locale): Locale = when (configLocale.language) {
     "pl", "en" -> configLocale

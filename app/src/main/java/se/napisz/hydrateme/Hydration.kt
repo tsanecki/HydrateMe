@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 internal const val MIN_GOAL = 500
@@ -36,8 +37,10 @@ internal data class HydrationSettings(
     val wakeMinute: Int = 7 * 60,
     val sleepMinute: Int = 22 * 60,
     val reminders: Boolean = true,
-    val units: HydrationUnits = HydrationUnits.METRIC
+    val units: HydrationUnits = HydrationUnits.METRIC,
+    val customGlassMl: Double? = null
 ) {
+    val glassMl: Double get() = customGlassMl ?: units.defaultGlassMl
     val awakeMinutes: Int get() = Math.floorMod(sleepMinute - wakeMinute, 1440)
     val portions: Int get() = ((goalMl + 249) / 250).coerceIn(2, (awakeMinutes / 30).coerceAtLeast(2))
 
@@ -64,6 +67,17 @@ internal data class HydrationSettings(
         }
     }
 
+    fun slotForDelivery(scheduled: DrinkSlot, now: ZonedDateTime): DrinkSlot? {
+        val time = now.toInstant()
+        if (time < scheduled.at) return null
+        if (time < scheduled.expiresAt) return scheduled
+
+        // An inexact alarm can arrive after several slots have passed. Deliver only the current one.
+        return plan(dayAt(now), now.zone).lastOrNull { slot ->
+            slot.at >= scheduled.at && slot.at <= time && time < slot.expiresAt
+        }
+    }
+
     private fun endOfDay(day: LocalDate, zone: ZoneId): Instant {
         val sleepDate = if (sleepMinute < wakeMinute) day.plusDays(1) else day
         val sleep = sleepDate.atStartOfDay().plusMinutes(sleepMinute.toLong())
@@ -79,14 +93,17 @@ internal data class DrinkSlot(
     val remainingSlots: Int,
     val snoozed: Boolean = false
 ) {
-    fun amount(goalMl: Int, totalMl: Int): Int {
-        val remaining = (goalMl - totalMl).coerceAtLeast(0)
+    fun amount(goalMl: Int, totalMl: Double): Int {
+        val remaining = ceil(goalMl - totalMl).toInt().coerceAtLeast(0)
         return ((remaining + remainingSlots - 1) / remainingSlots).coerceAtMost(500)
     }
 }
 
-internal data class DayTotal(val ml: Int, val goalMl: Int) {
-    val reached: Boolean get() = ml >= goalMl
+internal fun Double.toMicroliters(): Long = kotlin.math.round(this * 1000).toLong()
+
+internal data class DayTotal(val microliters: Long, val goalMl: Int) {
+    val ml: Double get() = microliters / 1000.0
+    val reached: Boolean get() = microliters >= goalMl * 1000L
 }
 
 internal data class HydrationHistory(val started: LocalDate?, val days: Map<LocalDate, DayTotal>) {

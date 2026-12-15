@@ -1,0 +1,197 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -3,4 +3,5 @@
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
++    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+ 
+     <application
+@@ -33,4 +34,5 @@
+                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                 <action android:name="android.intent.action.TIME_SET" />
+                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
++                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+             </intent-filter>
+diff --git a/app/src/main/java/se/napisz/hydrateme/HydrationReminders.kt b/app/src/main/java/se/napisz/hydrateme/HydrationReminders.kt
+--- a/app/src/main/java/se/napisz/hydrateme/HydrationReminders.kt
++++ b/app/src/main/java/se/napisz/hydrateme/HydrationReminders.kt
+@@ -95,5 +95,8 @@
+         return notifications.areNotificationsEnabled() &&
+             notifications.getNotificationChannel(channelId)?.importance != NotificationManager.IMPORTANCE_NONE
+     }
+ 
++    fun canSchedulePrecisely(): Boolean =
++        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
++
+     fun next(now: ZonedDateTime = ZonedDateTime.now()): DrinkSlot? {
+@@ -114,8 +117,11 @@
+         val pending = readSlot("scheduled")
++        // A PendingIntent can outlive its alarm. Re-arm the same valid slot on resume.
+         if (!reset && pending != null && isRelevant(pending, now, settings) &&
+-            !(consumedWater && pending.snoozed) &&
+-            PendingIntent.getBroadcast(context, 0, alarmIntent(), PendingIntent.FLAG_NO_CREATE or IMMUTABLE) != null
+-        ) return
++            !(consumedWater && pending.snoozed)
++        ) {
++            replaceAlarm(pending)
++            return
++        }
+ 
+         replaceAlarm(nextRegular(now, settings))
+     }
+@@ -133,10 +139,14 @@
+         if (now.toInstant() < slot.at) {
+             replaceAlarm(slot)
+             return
+         }
+-        if (isRelevant(slot, now, settings)) {
+-            val total = store.day(slot.day)?.ml ?: 0
+-            show(slot, slot.amount(settings.goalMl, total), now.toInstant(), settings.units)
++        // If Android delayed an inexact alarm, notify for the current valid slot,
++        // not an expired reminder. Never notify outside the user's active hours.
++        val current = slot.takeIf { isRelevant(it, now, settings) }
++            ?: currentRegular(now, settings)
++        replaceAlarm(nextRegular(now, settings))
++        if (current != null) {
++            val total = store.day(current.day)?.ml ?: 0
++            show(current, current.amount(settings.goalMl, total), now.toInstant(), settings.units)
+         }
+-        replaceAlarm(nextRegular(now, settings))
+     }
+@@ -169,11 +179,17 @@
+-    private fun nextRegular(now: ZonedDateTime, settings: HydrationSettings): DrinkSlot? {
++    private fun regularSlots(now: ZonedDateTime, settings: HydrationSettings): Sequence<DrinkSlot> {
+         val today = now.toLocalDate()
+         return (-1L..1L).asSequence()
+             .map(today::plusDays)
+             .filter { (store.day(it)?.ml ?: 0) < settings.goalMl }
+             .flatMap { settings.plan(it, now.zone).asSequence() }
+-            .filter { it.at > now.toInstant() }
+-            .minByOrNull { it.at }
+     }
+ 
++    private fun nextRegular(now: ZonedDateTime, settings: HydrationSettings): DrinkSlot? =
++        regularSlots(now, settings).filter { it.at > now.toInstant() }.minByOrNull { it.at }
++
++    private fun currentRegular(now: ZonedDateTime, settings: HydrationSettings): DrinkSlot? =
++        regularSlots(now, settings)
++            .filter { it.at <= now.toInstant() && isRelevant(it, now, settings) }
++            .maxByOrNull { it.at }
++
+     private fun isRelevant(slot: DrinkSlot, now: ZonedDateTime, settings: HydrationSettings): Boolean =
+@@ -198,6 +214,15 @@
+         )
+         state.edit().putString("alarm_token", token).putString("scheduled", encode(slot)).apply()
+-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, slot.at.toEpochMilli(), pending)
++        val triggerAt = slot.at.toEpochMilli()
++        if (canSchedulePrecisely()) {
++            try {
++                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
++                return
++            } catch (_: SecurityException) {
++                // Permission may have changed; fall back to an inexact alarm.
++            }
++        }
++        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+     }
+ 
+     @SuppressLint("MissingPermission")
+@@ -283,5 +308,8 @@
+             HydrationReminders.ACTION_DRINK, HydrationReminders.ACTION_SNOOZE ->
+                 reminders.onAction(intent.action, intent.data?.schemeSpecificPart)
++            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
++                if (reminders.canSchedulePrecisely()) reminders.sync()
++            }
+             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> reminders.sync(reset = true)
+         }
+diff --git a/app/src/main/java/se/napisz/hydrateme/MainActivity.kt b/app/src/main/java/se/napisz/hydrateme/MainActivity.kt
+--- a/app/src/main/java/se/napisz/hydrateme/MainActivity.kt
++++ b/app/src/main/java/se/napisz/hydrateme/MainActivity.kt
+@@ -7,3 +7,4 @@
+ import android.content.pm.PackageManager
+ import android.graphics.Color
++import android.net.Uri
+ import android.os.Build
+@@ -68,4 +69,4 @@
+                 val state = dashboard
+                 if (state != null) {
+-                    HydrationApp(state, ::saveSettings, ::recordWater, ::undoWater, ::allowNotifications)
++                    HydrationApp(state, ::saveSettings, ::recordWater, ::undoWater, ::allowNotifications, ::allowExactAlarms)
+                 }
+@@ -138,15 +139,22 @@
++    }
++
++    private fun allowExactAlarms() {
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !reminders.canSchedulePrecisely()) {
++            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", packageName, null)))
++        }
+     }
+ 
+     private fun refresh() {
+         val now = ZonedDateTime.now()
+-        dashboard = DashboardState(store.settings(), store.history(), now, reminders.canNotify(), reminders.next(now))
++        dashboard = DashboardState(store.settings(), store.history(), now, reminders.canNotify(), reminders.next(now), reminders.canSchedulePrecisely())
+     }
+ }
+ 
+ internal data class DashboardState(
+     val settings: HydrationSettings?,
+     val history: HydrationHistory,
+     val now: ZonedDateTime,
+     val canNotify: Boolean,
+-    val next: DrinkSlot?
++    val next: DrinkSlot?,
++    val canSchedulePrecisely: Boolean = true
+ )
+diff --git a/app/src/main/java/se/napisz/hydrateme/HydrationApp.kt b/app/src/main/java/se/napisz/hydrateme/HydrationApp.kt
+--- a/app/src/main/java/se/napisz/hydrateme/HydrationApp.kt
++++ b/app/src/main/java/se/napisz/hydrateme/HydrationApp.kt
+@@ -102,4 +102,5 @@
+     onRecord: (Int) -> LocalDate,
+     onUndo: (LocalDate, Int) -> Unit,
+-    onAllowNotifications: () -> Unit
++    onAllowNotifications: () -> Unit,
++    onAllowExactAlarms: () -> Unit
+ ) {
+@@ -192,3 +193,3 @@
+                         when (tab) {
+-                            WaterTab.TODAY -> Today(state, settings, day, dateFormat, clockFormat, record, onAllowNotifications)
++                            WaterTab.TODAY -> Today(state, settings, day, dateFormat, clockFormat, record, onAllowNotifications, onAllowExactAlarms)
+                             WaterTab.STATS -> Statistics(day, state.history, dateFormat, locale, settings.units)
+@@ -254,4 +255,5 @@
+     clockFormat: DateTimeFormatter,
+     onRecord: (Int) -> Unit,
+-    onAllowNotifications: () -> Unit
++    onAllowNotifications: () -> Unit,
++    onAllowExactAlarms: () -> Unit
+ ) {
+@@ -374,5 +376,11 @@
+                 Text(stringResource(R.string.next_break_detail, time, units.volume(resources, nextAmount)), color = Muted)
++            }
++        }
++        if (settings.reminders && state.canNotify && !state.canSchedulePrecisely) {
++            Text(stringResource(R.string.exact_alarms_explanation), color = Muted)
++            TextButton(onClick = onAllowExactAlarms) {
++                Text(stringResource(R.string.allow_exact_alarms))
+             }
+         }
+     }
+ }
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -37,2 +37,4 @@
+     <string name="allow_notifications">Allow notifications</string>
++    <string name="exact_alarms_explanation">Android may delay reminders when the phone is asleep. Allow precise alarms for more timely reminders.</string>
++    <string name="allow_exact_alarms">Allow precise alarms</string>
+     <string name="relative_today">Today</string>
+diff --git a/app/src/main/res/values-pl/strings.xml b/app/src/main/res/values-pl/strings.xml
+--- a/app/src/main/res/values-pl/strings.xml
++++ b/app/src/main/res/values-pl/strings.xml
+@@ -37,2 +37,4 @@
+     <string name="allow_notifications">Zezwól na powiadomienia</string>
++    <string name="exact_alarms_explanation">Android może opóźniać przypomnienia, gdy telefon jest uśpiony. Zezwól na dokładne alarmy, aby otrzymywać je na czas.</string>
++    <string name="allow_exact_alarms">Zezwól na dokładne alarmy</string>
+     <string name="relative_today">Dziś</string>

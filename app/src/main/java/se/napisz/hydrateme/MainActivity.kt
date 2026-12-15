@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        reminders.sync()
+        reminders.sync(rearm = true)
         refresh()
     }
 
@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun recordWater(ml: Int): LocalDate {
+    private fun recordWater(ml: Double): LocalDate {
         val now = ZonedDateTime.now()
         val settings = checkNotNull(store.settings())
         val day = settings.dayAt(now)
@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
         return day
     }
 
-    private fun undoWater(day: LocalDate, ml: Int) {
+    private fun undoWater(day: LocalDate, ml: Double) {
         val storedDay = store.day(day) ?: return
         store.add(day, -ml, storedDay.goalMl)
         reminders.sync(reset = true)
