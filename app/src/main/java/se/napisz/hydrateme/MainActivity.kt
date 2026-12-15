@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -67,7 +68,7 @@ class MainActivity : ComponentActivity() {
             HydrateMeTheme(darkTheme = false, dynamicColor = false) {
                 val state = dashboard
                 if (state != null) {
-                    HydrationApp(state, ::saveSettings, ::recordWater, ::undoWater, ::allowNotifications)
+                    HydrationApp(state, ::saveSettings, ::recordWater, ::undoWater, ::allowNotifications, ::allowExactAlarms)
                 }
             }
         }
@@ -137,9 +138,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun allowExactAlarms() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !reminders.canSchedulePrecisely()) {
+            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", packageName, null)))
+        }
+    }
+
     private fun refresh() {
         val now = ZonedDateTime.now()
-        dashboard = DashboardState(store.settings(), store.history(), now, reminders.canNotify(), reminders.next(now))
+        dashboard = DashboardState(store.settings(), store.history(), now, reminders.canNotify(), reminders.next(now), reminders.canSchedulePrecisely())
     }
 }
 
@@ -148,5 +155,6 @@ internal data class DashboardState(
     val history: HydrationHistory,
     val now: ZonedDateTime,
     val canNotify: Boolean,
-    val next: DrinkSlot?
+    val next: DrinkSlot?,
+    val canSchedulePrecisely: Boolean = true
 )

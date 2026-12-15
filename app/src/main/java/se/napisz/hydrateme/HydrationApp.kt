@@ -101,7 +101,8 @@ internal fun HydrationApp(
     onSave: (HydrationSettings) -> Unit,
     onRecord: (Double) -> LocalDate,
     onUndo: (LocalDate, Double) -> Unit,
-    onAllowNotifications: () -> Unit
+    onAllowNotifications: () -> Unit,
+    onAllowExactAlarms: () -> Unit
 ) {
     var tab by rememberSaveable { mutableStateOf(WaterTab.TODAY) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -190,7 +191,7 @@ internal fun HydrationApp(
                             onSettings = { editing = true }
                         )
                         when (tab) {
-                            WaterTab.TODAY -> Today(state, settings, day, dateFormat, clockFormat, record, onAllowNotifications)
+                            WaterTab.TODAY -> Today(state, settings, day, dateFormat, clockFormat, record, onAllowNotifications, onAllowExactAlarms)
                             WaterTab.STATS -> Statistics(day, state.history, dateFormat, locale, settings.units)
                             WaterTab.AWARDS -> Achievements(day, state.history)
                             WaterTab.HABITS -> Habits(state, settings, day, clockFormat) { editing = true }
@@ -253,7 +254,8 @@ private fun Today(
     dateFormat: DateTimeFormatter,
     clockFormat: DateTimeFormatter,
     onRecord: (Double) -> Unit,
-    onAllowNotifications: () -> Unit
+    onAllowNotifications: () -> Unit,
+    onAllowExactAlarms: () -> Unit
 ) {
     val resources = LocalResources.current
     val units = settings.units
@@ -373,6 +375,12 @@ private fun Today(
                     stringResource(R.string.relative_time_at, relative, local.format(clockFormat))
                 }
                 Text(stringResource(R.string.next_break_detail, time, units.volume(resources, nextAmount)), color = Muted)
+            }
+        }
+        if (settings.reminders && state.canNotify && !state.canSchedulePrecisely) {
+            Text(stringResource(R.string.exact_alarms_explanation), color = Muted)
+            TextButton(onClick = onAllowExactAlarms) {
+                Text(stringResource(R.string.allow_exact_alarms))
             }
         }
     }

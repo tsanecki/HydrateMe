@@ -35,6 +35,8 @@
     <string name="next_break_title">Następna przerwa</string>
     <string name="reminders_disabled_message">Przypomnienia są wyłączone.</string>
     <string name="allow_notifications">Zezwól na powiadomienia</string>
+    <string name="exact_alarms_explanation">Android może opóźniać przypomnienia, gdy telefon jest uśpiony. Zezwól na dokładne alarmy, aby otrzymywać je na czas.</string>
+    <string name="allow_exact_alarms">Zezwól na dokładne alarmy</string>
     <string name="relative_today">Dziś</string>
     <string name="relative_tomorrow">Jutro</string>
     <string name="time_soon">Wkrótce</string>

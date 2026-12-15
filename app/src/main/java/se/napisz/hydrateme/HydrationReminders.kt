@@ -96,6 +96,9 @@ internal class HydrationReminders(private val context: Context) {
             notifications.getNotificationChannel(channelId)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
+    fun canSchedulePrecisely(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
+
     fun next(now: ZonedDateTime = ZonedDateTime.now()): DrinkSlot? {
         val settings = store.settings()?.takeIf { it.reminders && canNotify() } ?: return null
         return pendingSlot(now, settings) ?: nextRegular(now, settings)
@@ -207,7 +210,16 @@ internal class HydrationReminders(private val context: Context) {
             context, 0, intent.putExtra("token", token), PendingIntent.FLAG_UPDATE_CURRENT or IMMUTABLE
         )
         state.edit().putString("alarm_token", token).putString("scheduled", encode(slot)).apply()
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, slot.at.toEpochMilli(), pending)
+        val triggerAt = slot.at.toEpochMilli()
+        if (canSchedulePrecisely()) {
+            try {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                return
+            } catch (_: SecurityException) {
+                // Permission may have changed; fall back to an inexact alarm.
+            }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
     }
 
     @SuppressLint("MissingPermission")
@@ -292,6 +304,9 @@ class ReminderReceiver : BroadcastReceiver() {
             HydrationReminders.ACTION_ALARM -> reminders.onAlarm(intent.getStringExtra("token"))
             HydrationReminders.ACTION_DRINK, HydrationReminders.ACTION_SNOOZE ->
                 reminders.onAction(intent.action, intent.data?.schemeSpecificPart)
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
+                if (reminders.canSchedulePrecisely()) reminders.sync(rearm = true)
+            }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> reminders.sync(reset = true)
         }

@@ -35,6 +35,8 @@
     <string name="next_break_title">Next break</string>
     <string name="reminders_disabled_message">Reminders are turned off.</string>
     <string name="allow_notifications">Allow notifications</string>
+    <string name="exact_alarms_explanation">Android may delay reminders when the phone is asleep. Allow precise alarms for more timely reminders.</string>
+    <string name="allow_exact_alarms">Allow precise alarms</string>
     <string name="relative_today">Today</string>
     <string name="relative_tomorrow">Tomorrow</string>
     <string name="time_soon">Soon</string>
